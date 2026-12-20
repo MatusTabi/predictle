@@ -49,9 +49,11 @@ the hook rejects them rather than checking different content or stashing changes
 
 ## Test and build safety
 
-Unit tests are colocated under `backend/`; integration/tooling tests are under
-`tests/integration/`. `bun test` discovers both; package scripts run each level
-explicitly. Tests preload guards against persistent/network libSQL URLs and imports
+All tests live under `tests/`: feature-grouped unit tests in `tests/unit/`,
+integration/tooling tests in `tests/integration/`, and fixtures/isolated probes in
+`tests/support/`. Package scripts run each level explicitly; the integration suite
+runs the action-adapter probe in a separate process to isolate its module mocks.
+Tests preload guards against persistent/network libSQL URLs and imports
 of the application database, seed, or migration configuration. Every database fixture
 owns a new in-memory libSQL client, uses source-schema DDL and deterministic rows,
 and closes the client. Never use application credentials or databases in tests.
@@ -60,8 +62,11 @@ The initial rollback test uses a real Drizzle transactional batch. The installed
 libSQL driver's interactive transaction API detaches its connection, so ordinary
 `:memory:` clients do not retain their schema across that API. File-backed
 interactive transactions and migration upgrades remain for later roadmap stages.
-These tests are not proof of action authorization, visibility, timezone correctness,
-or migration safety. Explicit-instant deadline tests leave legacy parsing unchanged.
+The initial pure scoring/deadline tests alone are not proof of action authorization,
+visibility, or migration safety. Stage 2 adds production-operation and adapter tests
+for access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
+Live OAuth/browser transitions, DST disambiguation, and migration safety remain
+outside this test coverage.
 
 CI builds its secret-free checkout with an in-memory database URL and dummy auth
 settings. For local verification, use a disposable checkout without local environment

@@ -1,16 +1,23 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-
-import type { TournamentsResponse } from './types';
+import { useSession } from 'next-auth/react';
 import { getTournamentsAction } from './action';
+import { getOwnedInitialData, tournamentsQueryKey } from './query-identity';
+import type { TournamentInitialData } from './tournament.types';
 
-export const tournamentsQueryKey = ['tournaments'] as const;
+export const useTournamentsQuery = (initial: TournamentInitialData) => {
+    const { data: session, status } = useSession();
+    const viewerId = session?.user?.id ?? null;
 
-export const useTournamentsQuery = (initialData: TournamentsResponse) => {
     return useQuery({
-        queryKey: tournamentsQueryKey,
+        queryKey: tournamentsQueryKey(viewerId),
         queryFn: getTournamentsAction,
-        initialData,
+        enabled: status === 'authenticated',
+        initialData: getOwnedInitialData(
+            initial,
+            viewerId,
+            status !== 'loading',
+        ),
     });
 };

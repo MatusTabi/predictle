@@ -11,6 +11,8 @@ export type MatchDTO = {
     date: string;
 
     hasEnded: boolean;
+    hasStarted: boolean;
+    isLive: boolean;
     predicted: boolean;
 
     userPrediction?: {
@@ -36,6 +38,7 @@ export type TournamentMatchWithPredictionsDTO = {
     startTime: string;
     date: string;
     hasEnded: boolean;
+    predictionsVisible: boolean;
     predictions: TournamentMatchPredictionDTO[];
 };
 

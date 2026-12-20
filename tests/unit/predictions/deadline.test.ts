@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createClock } from '../../tests/support/clock';
-import { hasPredictionDeadlinePassed } from './deadline';
+import { createClock } from '../../support/clock';
+import { hasPredictionDeadlinePassed } from '@/backend/predictions/deadline';
 
 describe('deadline policy for explicit instants', () => {
     test.each(['2026-01-15T20:00:00+01:00', '2026-07-15T20:00:00+02:00'])(

@@ -1,5 +1,10 @@
 import { getTournamentMatchesByDate } from '@/backend/matches/service';
-import { getTournamentBySlug } from '@/backend/tournament/service';
+import {
+    canAccessTournament,
+    getTournamentBySlug,
+} from '@/backend/tournament/service';
+import { toBratislavaDateTime } from '@/backend/matches/start-time';
+import TournamentAccessNotice from '@/components/tournament/access-notice';
 import GlobalLeaders from '@/components/card/global-leaders';
 import MyPredictions from '@/components/card/my-predictions';
 import TournamentPredictionsContent from '@/components/tournament/tournament-predictions-content';
@@ -11,12 +16,7 @@ type TournamentPredictionsPageProps = {
 };
 
 const today = () => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
+    return toBratislavaDateTime(new Date()).date;
 };
 
 const TournamentPredictionsPage = async ({
@@ -28,6 +28,15 @@ const TournamentPredictionsPage = async ({
 
     if (!tournament) {
         notFound();
+    }
+
+    if (!(await canAccessTournament(tournament.id))) {
+        return (
+            <main className="p-8">
+                <h1 className="mb-6 text-3xl font-bold">{tournament.title}</h1>
+                <TournamentAccessNotice tournament={tournament} />
+            </main>
+        );
     }
 
     const selectedDate = date ?? today();

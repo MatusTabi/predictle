@@ -33,13 +33,14 @@ does not authorize dependency installation, database changes, or deployment.
 mapping are complete, and the preservation plan is agreed. Protected database
 inspection and restore rehearsal are deferred to explicitly authorized migration
 preparation, not reported as completed. Evidence remains in the conversation.
-**Stage 1** is complete with human acceptance. Stages 2–10 are **Not started**.
+**Stages 1 and 2** are complete with human acceptance. Stages 3–10 are
+**Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
 | 0     | Known baseline and data-preservation plan                      | Complete    |
 | 1     | Bun tooling and a minimal test safety net                      | Complete    |
-| 2     | Critical server-side access and privacy rules                  | Not started |
+| 2     | Critical server-side access and privacy rules                  | Complete    |
 | 3     | Reproducible migrations and validated configuration            | Not started |
 | 4     | First complete vertical slice and versioned internal interface | Not started |
 | 5     | Tournament settings, open joining, and invite links            | Not started |
@@ -128,18 +129,22 @@ safety net, not a prerequisite to exhaustively test every legacy file.
 
 ### Scope
 
-- [ ] Validate action inputs with Zod and derive identity from the server session.
-- [ ] Require tournament participation for match management, result entry,
+- [x] Validate action inputs with Zod and derive identity from the server session.
+- [x] Require tournament participation for match management, result entry,
       prediction submission, and participant-only data. Check that referenced
       records belong to the requested tournament.
-- [ ] Enforce prediction visibility before serialization, including Server
+- [x] Enforce prediction visibility before serialization, including Server
       Component props, action responses, and any client cache input.
-- [ ] Enforce the start-time cutoff using an explicit clock and a deliberate
+- [x] Enforce the start-time cutoff using an explicit clock and a deliberate
       interpretation of legacy timestamps. Resolve ambiguity rather than relying on
       the server machine's default zone; the storage migration belongs to Stage 6.
-- [ ] Make deployed cron authorization fail closed and return non-sensitive errors.
-- [ ] Disable or protect the deprecated SportsDB sync entry point until its
+- [x] Make deployed cron authorization fail closed and return non-sensitive errors.
+- [x] Disable or protect the deprecated SportsDB sync entry point until its
       removal; it must not remain an unguarded mutation path.
+
+The interim policy interprets existing date/time values as Europe/Bratislava; this
+does not verify historical timestamp provenance. Specialized DST handling and
+single-instant UTC storage remain in Stage 6 and must precede deployment.
 
 **Complete when:** tests cover signed-out users, signed-in nonparticipants,
 cross-tournament IDs, invalid inputs, hidden predictions before kickoff, and the
@@ -179,8 +184,9 @@ credentials. Stop for explicit approval before any destructive migration.
 ### Scope
 
 - [ ] Use core tournament creation/list/detail behavior as the pilot slice under
-      `src/features/tournaments/`, moving its UI, rules, persistence, types, and tests
-      together. Do not add invite behavior in the same change.
+      `src/features/tournaments/`, moving its UI, rules, persistence, and types.
+      Keep its unit tests in `tests/unit/tournaments/` and update their imports
+      alongside the source migration. Do not add invite behavior in the same change.
 - [ ] Define a small feature interface and explicitly version client-server
       contracts and Server Actions as `v1`. Keep business rules and storage code
       independent of contract versions; do not create HTTP endpoints.

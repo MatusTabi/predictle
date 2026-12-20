@@ -19,12 +19,6 @@ type MatchCardProps = {
     match: MatchDTO;
 };
 
-const getMatchStartDate = (match: MatchDTO) => {
-    return new Date(`${match.date}T${match.startTime}`);
-};
-
-const liveWindowMs = 2 * 60 * 60 * 1000;
-
 const MatchCard = ({ match }: MatchCardProps) => {
     const [currentMatch, setCurrentMatch] = useState(match);
     const [isEditing, setIsEditing] = useState(!match.predicted);
@@ -34,13 +28,10 @@ const MatchCard = ({ match }: MatchCardProps) => {
     const [awayPrediction, setAwayPrediction] = useState(
         match.userPrediction?.awayScore.toString() ?? '',
     );
-    const { mutate, isPending } = useSubmitPredictionMutation();
+    const { mutate, isPending, isError } = useSubmitPredictionMutation();
 
-    const now = new Date();
-    const matchStartDate = getMatchStartDate(currentMatch);
-    const hasStarted = now >= matchStartDate;
-    const isLive =
-        hasStarted && now < new Date(matchStartDate.getTime() + liveWindowMs);
+    const hasStarted = currentMatch.hasStarted;
+    const isLive = currentMatch.isLive;
     const shouldShowFinishedTag =
         currentMatch.hasEnded || (hasStarted && !isLive);
     const predictionsClosed = hasStarted || currentMatch.hasEnded;
@@ -130,6 +121,12 @@ const MatchCard = ({ match }: MatchCardProps) => {
                 )}
             </div>
             {/* <h1 className="font-semibold text-lg">Group A</h1> */}
+            {isError && (
+                <p role="alert" className="mb-4">
+                    Unable to save your prediction. The match may have started;
+                    refresh and try again.
+                </p>
+            )}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full">
                 <span className="justify-self-end text-right">
                     {currentMatch.homeTeam}

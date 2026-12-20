@@ -1,8 +1,8 @@
 'use server';
 
-import { auth } from '@/auth/auth';
 import { redirect } from 'next/navigation';
-
+import { revalidatePath } from 'next/cache';
+import { auth } from '@/auth/auth';
 import {
     createTournament,
     getActiveTournaments,
@@ -12,48 +12,29 @@ import {
 import type { TournamentsResponse } from './types';
 
 export const getTournamentsAction = async (): Promise<TournamentsResponse> => {
-    const session = await auth();
-
-    if (!session?.user?.id) {
-        throw new Error('Unauthorized');
+    if (!(await auth())?.user?.id) {
+        throw new Error('Sign in to continue.');
     }
 
     const [activeTournaments, availableTournaments] = await Promise.all([
-        getActiveTournaments(session.user.id),
-        getAvailableTournaments(session.user.id),
+        getActiveTournaments(),
+        getAvailableTournaments(),
     ]);
 
     return { activeTournaments, availableTournaments };
 };
 
 export const joinTournamentAction = async (tournamentId: string) => {
-    const session = await auth();
+    const result = await joinTournament(tournamentId);
 
-    if (!session?.user?.id) {
-        throw new Error('Unauthorized');
-    }
+    revalidatePath('/tournament', 'layout');
 
-    if (!tournamentId) {
-        throw new Error('Tournament id is required');
-    }
-
-    await joinTournament(session.user.id, tournamentId);
-
-    return { success: true };
+    return result;
 };
 
 export const createTournamentAction = async (formData: FormData) => {
-    const session = await auth();
+    const tournament = await createTournament(formData);
 
-    if (!session?.user?.id) {
-        throw new Error('Unauthorized');
-    }
-
-    const tournament = await createTournament({
-        name: String(formData.get('name') ?? ''),
-        category: String(formData.get('category') ?? ''),
-        startDate: String(formData.get('startDate') ?? ''),
-    });
-
+    revalidatePath('/tournament');
     redirect(`/tournament/${tournament.slug}`);
 };

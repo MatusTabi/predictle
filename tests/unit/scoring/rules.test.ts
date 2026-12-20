@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { calculatePredictionAward } from './rules';
+import { calculatePredictionAward } from '@/backend/scoring/rules';
 
 describe('scoring policy: non-stacking 3/1/0 awards', () => {
     test.each([

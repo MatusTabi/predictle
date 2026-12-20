@@ -1,77 +1,40 @@
-import { Match, Prediction } from '@/db';
-import { MatchDTO } from './types';
+import type { Match } from '@/db/schema';
+import type { MatchDTO } from './types';
+import type { MatchWithUserPrediction } from './match.types';
+import { getMatchStartState } from './start-time';
 
-export const dbMatchToDtoList = (matches: Match[]): MatchDTO[] => {
-    return matches.map((match) => {
-        const matchDate = new Date(`${match.date}T${match.time}`);
-
-        const now = new Date();
-
-        const hasScore = match.homeScore !== null && match.awayScore !== null;
-        const started = matchDate <= now;
-        const isLive = started && !hasScore;
-        const hasEnded = hasScore;
+export const dbMatchToDtoList = (matches: Match[], now: Date): MatchDTO[] =>
+    matches.map((match) => {
+        const state = getMatchStartState(match.date, match.time, now);
+        const hasEnded = match.homeScore !== null && match.awayScore !== null;
 
         return {
             id: match.id,
             externalId: match.externalId,
-
             homeTeam: match.homeTeam,
             awayTeam: match.awayTeam,
-
             homeScore: match.homeScore,
             awayScore: match.awayScore,
-
             startTime: match.time,
             date: match.date,
-
-            isLive,
+            hasStarted: state !== 'upcoming',
+            isLive: state === 'started' && !hasEnded,
             hasEnded,
             predicted: false,
         };
     });
-};
-
-type MatchWithUserPrediction = {
-    match: Match;
-    userPrediction: Prediction | null;
-};
 
 export const dbMatchWithPredictionToDtoList = (
     rows: MatchWithUserPrediction[],
-): MatchDTO[] => {
-    return rows.map(({ match, userPrediction }) => {
-        const matchDate = new Date(`${match.date}T${match.time}`);
-
-        const now = new Date();
-
-        const hasScore = match.homeScore !== null && match.awayScore !== null;
-        const started = matchDate <= now;
-        const isLive = started && !hasScore;
-        const hasEnded = hasScore;
-
-        return {
-            id: match.id,
-            externalId: match.externalId,
-
-            homeTeam: match.homeTeam,
-            awayTeam: match.awayTeam,
-
-            homeScore: match.homeScore,
-            awayScore: match.awayScore,
-
-            startTime: match.time,
-            date: match.date,
-
-            isLive,
-            hasEnded,
-            predicted: Boolean(userPrediction),
-            userPrediction: userPrediction
-                ? {
-                      homeScore: userPrediction.homeScore,
-                      awayScore: userPrediction.awayScore,
-                  }
-                : undefined,
-        };
-    });
-};
+    now: Date,
+): MatchDTO[] =>
+    rows.map(({ match, userPrediction }) => ({
+        ...dbMatchToDtoList([match], now)[0],
+        predicted: Boolean(userPrediction),
+        userPrediction: userPrediction
+            ? {
+                  homeScore: userPrediction.homeScore,
+                  awayScore: userPrediction.awayScore,
+              }
+            : undefined,
+    }));
