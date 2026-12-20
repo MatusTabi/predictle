@@ -1,0 +1,18 @@
+set -e
+
+# Check staged paths only; never fix files, stash work, or modify the index.
+git diff --cached --name-only --diff-filter=ACMR -z |
+    xargs -0 -r sh -c '
+        if ! git diff --quiet -- "$@"; then
+            echo "Partially staged files: fully stage or unstage them before committing." >&2
+            exit 1
+        fi
+    ' sh
+
+git diff --cached --name-only --diff-filter=ACMR -z |
+    xargs -0 -r prettier --check --ignore-unknown --
+
+git diff --cached --name-only --diff-filter=ACMR -z -- \
+    '*.js' '*.jsx' '*.cjs' '*.mjs' '*.ts' '*.tsx' '*.cts' '*.mts' \
+    ':(exclude)next-env.d.ts' |
+    xargs -0 -r eslint --

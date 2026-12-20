@@ -1,0 +1,8 @@
+# Scripts and tests must opt in explicitly to any local environment file.
+env = false
+
+[install]
+exact = true
+
+[test]
+preload = ["./tests/support/setup.ts"]

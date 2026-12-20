@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Predictle
 
-## Getting Started
+Sports predictions for friendly group competition, built with Next.js and libSQL.
+See [AGENTS.md](AGENTS.md) for product rules and [the roadmap](docs/roadmap.md) for
+the staged refactoring scope. Later-stage capabilities are not all implemented.
 
-First, run the development server:
+## Setup
+
+Use Bun **1.5.0** (also pinned in `.bun-version` and `package.json`) and Node.js
+**22.12 or newer**. Bun manages packages and runs tests. Package scripts call the
+standard ESLint, Prettier, Knip, and Next.js CLIs directly, without custom wrappers.
+`bun run` only dispatches those scripts; it does not change the tools' runtime.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Installation sets up Husky's local Git hook. CI uses the same frozen lockfile.
+Do not introduce a second package-manager lockfile. Bun's automatic environment
+loading is disabled in `bunfig.toml`; Next.js loads its own development environment.
+Obtain local configuration privately; never commit credentials. Production builds
+need application configuration, but verification below needs no real credentials.
+Do not run seed, push, or migration commands against existing data without the
+roadmap's explicit database authorization and backup/restore preparation.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+bun run format:check
+bun run lint
+bun run knip
+bun run typecheck
+bun run test:unit
+bun run test:integration
+bun run build
+```
 
-## Learn More
+`bun run check` runs all checks except the build. `bun run format` applies Prettier.
+CI runs the listed commands. Knip reports unused code/dependencies without failing
+for findings; configuration and execution errors still fail. Review findings before
+any cleanup. Knip's Drizzle plugin is disabled to keep database configuration from
+executing during analysis. ESLint keeps the existing Next.js/React checks and warning
+policy. Knip, type checking, tests, and builds are outside the fast pre-commit hook.
 
-To learn more about Next.js, take a look at the following resources:
+The hook checks staged files with Prettier and ESLint without fixing or staging
+anything. Fully stage or unstage partially staged checked files before committing:
+the hook rejects them rather than checking different content or stashing changes.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Test and build safety
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Unit tests are colocated under `backend/`; integration/tooling tests are under
+`tests/integration/`. `bun test` discovers both; package scripts run each level
+explicitly. Tests preload guards against persistent/network libSQL URLs and imports
+of the application database, seed, or migration configuration. Every database fixture
+owns a new in-memory libSQL client, uses source-schema DDL and deterministic rows,
+and closes the client. Never use application credentials or databases in tests.
 
-## Deploy on Vercel
+The initial rollback test uses a real Drizzle transactional batch. The installed
+libSQL driver's interactive transaction API detaches its connection, so ordinary
+`:memory:` clients do not retain their schema across that API. File-backed
+interactive transactions and migration upgrades remain for later roadmap stages.
+These tests are not proof of action authorization, visibility, timezone correctness,
+or migration safety. Explicit-instant deadline tests leave legacy parsing unchanged.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+CI builds its secret-free checkout with an in-memory database URL and dummy auth
+settings. For local verification, use a disposable checkout without local environment
+files or databases, and the same dummy settings from CI. Do not run verification
+against the protected application configuration. The build needs network access for
+the existing Google fonts. No deployment occurs.

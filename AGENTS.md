@@ -25,14 +25,16 @@ responsive desktop and mobile layouts, dark mode, and accessible interactions.
 ## Approved stack and dependency policy
 
 - Next.js App Router, TypeScript, React, and React Server Components.
-- Bun for package management, scripts, and the default unit-test runner.
+- Bun for package management, package-script dispatch, and the default unit-test
+  runner. Use tools' standard CLIs directly in package scripts; do not add custom
+  wrappers or force Node-based tools onto Bun's runtime.
 - libSQL/Turso with Drizzle ORM and Drizzle Kit schema migrations.
 - Auth.js with Google sign-in and database-backed sessions; Vercel for deployment.
 - Zod for runtime validation; React Hook Form for interactive forms.
 - TanStack Query for interactive client-side data and mutations where needed.
 - Tailwind CSS, shadcn/ui, and Radix primitives for the interface.
-- Oxfmt for formatting, Oxlint for linting, Husky for Git hooks, and GitHub Actions
-  for CI.
+- Prettier for formatting, ESLint for code linting, Knip for unused-code and
+  dependency analysis, Husky for Git hooks, and GitHub Actions for CI.
 
 These are architectural choices, not permission to install packages silently.
 Ask before adding any dependency, including development dependencies and
@@ -167,7 +169,7 @@ tests/
   `prediction.types.ts`. Keep types within their feature unless genuinely shared.
 - Use braces for all control-flow bodies, including single statements.
 - Separate logical sections, declarations, and methods with blank lines.
-- Format with Oxfmt and lint with Oxlint. Handle justified exceptions narrowly
+- Format with Prettier and lint with ESLint. Handle justified exceptions narrowly
   rather than disabling checks broadly.
 
 ## Tests and verification
@@ -183,6 +185,10 @@ tests/
   Actions: formatting, lint, type checking, unit and integration tests, migration
   verification, secret checks, and a production build. Keep CI and local scripts
   aligned.
+- Run Knip locally and in CI as report-only initially, outside the fast pre-commit
+  hook. Keep findings visible; configuration or execution errors must still fail.
+  Verify findings before removing code or dependencies, and keep cleanup within
+  the agreed scope. Configure analysis without loading secrets or opening databases.
 - Run relevant checks after changes and report failures or checks not run. For
   documentation-only changes, check the diff and document consistency;
   application tests are not required.
@@ -191,10 +197,12 @@ tests/
 
 This document defines the agreed target, not a claim that every tool, layout, or
 feature is already implemented. The repository currently uses root-level
-`app/`, `components/`, `backend/`, `db/`, and `lib/`, npm with `package-lock.json`,
-ESLint, and Prettier; CI currently runs lint only. React Hook Form, Bun tooling,
-the target test suite, vertical-slice layout, and explicit internal API versioning
-must not be assumed to exist.
+`app/`, `components/`, `backend/`, `db/`, and `lib/`. Stage 1 introduces Bun with
+`bun.lock`, ESLint, Prettier, report-only Knip, Husky, and an initial isolated test
+safety net. CI commands cover formatting, lint, analysis, types, unit/integration
+tests, and a disposable build. Comprehensive feature tests, migration verification,
+secret scanning, React Hook Form, vertical slices, and explicit internal API
+versioning must not be assumed to exist. Check the roadmap for stage acceptance.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

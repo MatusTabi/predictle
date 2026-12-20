@@ -19,7 +19,10 @@ export const getPredictionByUserAndMatch = async (
         .select()
         .from(predictions)
         .where(
-            and(eq(predictions.userId, userId), eq(predictions.matchId, matchId)),
+            and(
+                eq(predictions.userId, userId),
+                eq(predictions.matchId, matchId),
+            ),
         )
         .limit(1);
 

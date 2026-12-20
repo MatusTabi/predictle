@@ -29,36 +29,40 @@ does not authorize dependency installation, database changes, or deployment.
 
 ## Progress
 
-All stages are initially **Not started**. The intended next stage is **Stage 0**.
+**Stage 0** is complete with human acceptance. Baseline checks and source workflow
+mapping are complete, and the preservation plan is agreed. Protected database
+inspection and restore rehearsal are deferred to explicitly authorized migration
+preparation, not reported as completed. Evidence remains in the conversation.
+**Stage 1** is complete with human acceptance. Stages 2–10 are **Not started**.
 
-| Stage | Outcome | Status |
-| --- | --- | --- |
-| 0 | Known baseline and data-preservation plan | Not started |
-| 1 | Bun tooling and a minimal test safety net | Not started |
-| 2 | Critical server-side access and privacy rules | Not started |
-| 3 | Reproducible migrations and validated configuration | Not started |
-| 4 | First complete vertical slice and versioned internal interface | Not started |
-| 5 | Tournament settings, open joining, and invite links | Not started |
-| 6 | Manual match management and unambiguous time handling | Not started |
-| 7 | Reliable prediction workflow | Not started |
-| 8 | Repeatable scoring and consistent leaderboards | Not started |
-| 9 | Remaining UI and user-facing slice migration | Not started |
-| 10 | Legacy cleanup and release verification | Not started |
+| Stage | Outcome                                                        | Status      |
+| ----- | -------------------------------------------------------------- | ----------- |
+| 0     | Known baseline and data-preservation plan                      | Complete    |
+| 1     | Bun tooling and a minimal test safety net                      | Complete    |
+| 2     | Critical server-side access and privacy rules                  | Not started |
+| 3     | Reproducible migrations and validated configuration            | Not started |
+| 4     | First complete vertical slice and versioned internal interface | Not started |
+| 5     | Tournament settings, open joining, and invite links            | Not started |
+| 6     | Manual match management and unambiguous time handling          | Not started |
+| 7     | Reliable prediction workflow                                   | Not started |
+| 8     | Repeatable scoring and consistent leaderboards                 | Not started |
+| 9     | Remaining UI and user-facing slice migration                   | Not started |
+| 10    | Legacy cleanup and release verification                        | Not started |
 
 ## Initial inspection
 
 These observations explain the order. Revalidate them before implementation;
 they are a starting snapshot, not permanent descriptions of the application.
 
-| Observation | Evidence |
-| --- | --- |
-| Tooling uses npm, ESLint, and Prettier; CI runs lint only; no test scripts are defined. | `package.json`, `.github/workflows/ci.yml` |
-| Migration output is ignored by Git, and no migration history was found in tracked files. | `.gitignore`, `drizzle.config.ts` |
-| Match mutation actions check sign-in but not tournament participation. | `backend/matches/action.ts` |
-| Reading all tournament predictions does not apply the match-start visibility rule. | `backend/matches/service.ts`, `backend/matches/repository.ts` |
-| Prediction submission uses a timezone-naive start date and separate prediction/statistics writes. | `backend/predictions/service.ts` |
-| The cron authorization check is skipped when its secret is absent. | `app/api/cron/score/route.ts` |
-| Match storage has separate date/time fields and a required external ID despite manual entry. | `db/schema/match.ts` |
+| Observation                                                                                       | Evidence                                                      |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Tooling uses npm, ESLint, and Prettier; CI runs lint only; no test scripts are defined.           | `package.json`, `.github/workflows/ci.yml`                    |
+| Migration output is ignored by Git, and no migration history was found in tracked files.          | `.gitignore`, `drizzle.config.ts`                             |
+| Match mutation actions check sign-in but not tournament participation.                            | `backend/matches/action.ts`                                   |
+| Reading all tournament predictions does not apply the match-start visibility rule.                | `backend/matches/service.ts`, `backend/matches/repository.ts` |
+| Prediction submission uses a timezone-naive start date and separate prediction/statistics writes. | `backend/predictions/service.ts`                              |
+| The cron authorization check is skipped when its secret is absent.                                | `app/api/cron/score/route.ts`                                 |
+| Match storage has separate date/time fields and a required external ID despite manual entry.      | `db/schema/match.ts`                                          |
 
 ## Stage 0 — Baseline and preservation
 
@@ -66,15 +70,29 @@ they are a starting snapshot, not permanent descriptions of the application.
 
 ### Scope
 
-- [ ] Run the existing lint, TypeScript check, and production build using the
-  currently available tooling. Report existing failures and configuration gaps.
-- [ ] Map sign-in, tournament creation/joining, match management, prediction
-  submission, result entry, and leaderboard display through their current callers.
-- [ ] Establish which local and deployed databases contain data to preserve,
-  without exposing credentials or modifying those databases.
-- [ ] Agree on backup/restore verification and determine how the deployed schema
-  relates to the checked-in schema. Identify imported versus manually entered
-  match timestamps before planning their conversion.
+- [x] Run the existing lint, TypeScript check, and production build using the
+      currently available tooling. Report existing failures and configuration gaps.
+- [x] Map sign-in, tournament creation/joining, match management, prediction
+      submission, result entry, and leaderboard display through their current callers.
+- [x] Confirm the databases to protect without exposing credentials or modifying
+      their data: `local.db` and the remote database configured in `.env`.
+- [x] Agree on backup/restore verification and explicitly defer protected schema
+      inspection and stored-row timestamp provenance checks to migration preparation.
+
+### Agreed preservation plan
+
+- Leave `local.db` and the remote database untouched until migration work is
+  explicitly authorized. Stage 0 does not authorize further access to either.
+- Before migrating a target database, back it up and restore the backup into a
+  disposable database. Verify schema, record counts, integrity, and relationships
+  on the restored copy before changing persistent data.
+- During authorized migration preparation, compare the target schema with the
+  checked-in schema and resolve differences. Confirm imported versus manually
+  entered match timestamp provenance and timezone semantics before planning
+  conversion; external-ID shapes alone are not sufficient evidence.
+- The deployed schema, actual stored-row timestamp provenance, and restore
+  rehearsal remain unverified. These are migration prerequisites, not completed
+  Stage 0 checks or permission to access the remote database.
 
 **Complete when:** current behavior and failures are understood, data-preservation
 requirements are confirmed, and later stages have a usable regression baseline.
@@ -86,15 +104,18 @@ Keep the evidence in the conversation; do not generate a separate audit report.
 
 ### Scope
 
-- [ ] Migrate package management and scripts to Bun with a single Bun lockfile.
-- [ ] Introduce Oxfmt, Oxlint, and fast Husky checks. Review coverage of existing
-  Next.js/React lint rules before retiring ESLint; avoid silently losing checks.
-- [ ] Establish Bun unit-test discovery and an isolated disposable libSQL
-  integration-test setup with deterministic fixtures and a controllable clock.
-- [ ] Add initial tests for the agreed scoring rules and prediction time rules.
-  Distinguish intended behavior tests from characterization of legacy behavior.
-- [ ] Align CI with the available formatting, lint, type, unit-test, integration,
-  and build commands. Add later migration checks as Stage 3 makes them possible.
+- [x] Migrate package management and package-script dispatch to Bun with a single
+      Bun lockfile; preserve tools' standard CLIs and runtimes.
+- [x] Keep Prettier and ESLint and introduce fast Husky checks. Preserve the existing
+      Next.js/React lint coverage and align formatting checks locally and in CI.
+- [x] Add Knip for report-only unused-code/dependency analysis locally and in CI,
+      outside the fast pre-commit hook. Review findings without broad legacy cleanup.
+- [x] Establish Bun unit-test discovery and an isolated disposable libSQL
+      integration-test setup with deterministic fixtures and a controllable clock.
+- [x] Add initial tests for the agreed scoring rules and prediction time rules.
+      Distinguish intended behavior tests from characterization of legacy behavior.
+- [x] Align CI with the available formatting, lint, type, unit-test, integration,
+      and build commands. Add later migration checks as Stage 3 makes them possible.
 
 **Complete when:** another checkout can reproduce installation and the available
 checks, CI runs the same commands, and tests cannot touch the persistent database.
@@ -109,16 +130,16 @@ safety net, not a prerequisite to exhaustively test every legacy file.
 
 - [ ] Validate action inputs with Zod and derive identity from the server session.
 - [ ] Require tournament participation for match management, result entry,
-  prediction submission, and participant-only data. Check that referenced
-  records belong to the requested tournament.
+      prediction submission, and participant-only data. Check that referenced
+      records belong to the requested tournament.
 - [ ] Enforce prediction visibility before serialization, including Server
-  Component props, action responses, and any client cache input.
+      Component props, action responses, and any client cache input.
 - [ ] Enforce the start-time cutoff using an explicit clock and a deliberate
-  interpretation of legacy timestamps. Resolve ambiguity rather than relying on
-  the server machine's default zone; the storage migration belongs to Stage 6.
+      interpretation of legacy timestamps. Resolve ambiguity rather than relying on
+      the server machine's default zone; the storage migration belongs to Stage 6.
 - [ ] Make deployed cron authorization fail closed and return non-sensitive errors.
 - [ ] Disable or protect the deprecated SportsDB sync entry point until its
-  removal; it must not remain an unguarded mutation path.
+      removal; it must not remain an unguarded mutation path.
 
 **Complete when:** tests cover signed-out users, signed-in nonparticipants,
 cross-tournament IDs, invalid inputs, hidden predictions before kickoff, and the
@@ -127,22 +148,25 @@ waiting for folder migration. Do not invent invite behavior before Stage 5.
 
 ## Stage 3 — Migration history and server configuration
 
-**Depends on:** Stage 2 and the Stage 0 schema inventory. **Type:** infrastructure
-refactoring and data-integrity work.
+**Depends on:** Stage 2 and explicit authorization for migration preparation under
+the Stage 0 preservation plan. **Type:** infrastructure refactoring and
+data-integrity work.
 
 ### Scope
 
+- [ ] Complete the deferred schema inventory and backup/restore verification under
+      the Stage 0 preservation plan before migrating any persistent database.
 - [ ] Establish a reviewed, version-controlled migration baseline reconciled with
-  existing databases. Do not blindly apply initial table creation to a populated
-  database or mark an unknown schema as migrated.
+      existing databases. Do not blindly apply initial table creation to a populated
+      database or mark an unknown schema as migrated.
 - [ ] Track migration files and metadata; remove persistent `db:push` workflows
-  from the normal development/deployment path.
+      from the normal development/deployment path.
 - [ ] Add isolated checks for empty-database installation and upgrades with
-  representative existing records. Test constraints and rollback on write failure.
+      representative existing records. Test constraints and rollback on write failure.
 - [ ] Centralize Zod-validated server configuration and server-only database access.
-  Support the agreed local test setup without weakening deployed configuration.
+      Support the agreed local test setup without weakening deployed configuration.
 - [ ] Add a secret-free `.env.example`, allowing that specific file through the
-  existing environment-file ignore rule. Establish approved secret checks.
+      existing environment-file ignore rule. Establish approved secret checks.
 
 **Complete when:** migration history reproduces the schema, upgrades preserve
 fixtures, invalid configuration fails safely, and no test needs production
@@ -155,20 +179,20 @@ credentials. Stop for explicit approval before any destructive migration.
 ### Scope
 
 - [ ] Use core tournament creation/list/detail behavior as the pilot slice under
-  `src/features/tournaments/`, moving its UI, rules, persistence, types, and tests
-  together. Do not add invite behavior in the same change.
+      `src/features/tournaments/`, moving its UI, rules, persistence, types, and tests
+      together. Do not add invite behavior in the same change.
 - [ ] Define a small feature interface and explicitly version client-server
-  contracts and Server Actions as `v1`. Keep business rules and storage code
-  independent of contract versions; do not create HTTP endpoints.
+      contracts and Server Actions as `v1`. Keep business rules and storage code
+      independent of contract versions; do not create HTTP endpoints.
 - [ ] Separate client-safe contracts from server implementation. Replace direct
-  cross-feature internal imports with explicit feature interfaces.
+      cross-feature internal imports with explicit feature interfaces.
 - [ ] Move routing/layout composition to `src/app` in a controlled change,
-  preserving URLs and Auth.js/cron routes. Avoid simultaneous active root and
-  `src` App Router trees. Update aliases and build configuration as necessary.
+      preserving URLs and Auth.js/cron routes. Avoid simultaneous active root and
+      `src` App Router trees. Update aliases and build configuration as necessary.
 - [ ] Introduce only the shared UI and server infrastructure needed by the pilot.
-  Keep remaining legacy code working through temporary, explicit bridges.
+      Keep remaining legacy code working through temporary, explicit bridges.
 - [ ] Convert the pilot's interactive forms to React Hook Form and Zod after
-  dependency approval; use this as the pattern for subsequent slices.
+      dependency approval; use this as the pattern for subsequent slices.
 
 **Complete when:** the pilot works through its versioned interface, routes and
 Google sign-in still work, and tests exercise the slice without importing its
@@ -191,7 +215,7 @@ joins its creator. Do not infer these from match-management permissions.
 
 - [ ] Add tournament joining settings and invite persistence through migrations.
 - [ ] Implement open joining and server-validated invite-link joining, preserving
-  existing participation and preventing duplicate participant records.
+      existing participation and preventing duplicate participant records.
 - [ ] Add settings, invite sharing, and joining UI using the versioned contracts.
 - [ ] Apply the selected policy to every joining path, including legacy callers.
 
@@ -207,17 +231,18 @@ the upgrade.
 ### Scope
 
 - [ ] Move manual match creation, reads, result entry, forms, and persistence into
-  `src/features/matches/` with versioned client-server contracts.
+      `src/features/matches/` with versioned client-server contracts.
 - [ ] Replace ambiguous date/time interpretation with unambiguous start instants
-  and consistent `Europe/Bratislava` presentation. Reuse the server policy
-  established in Stage 2 rather than adding a second deadline implementation.
-- [ ] Plan timestamp conversion against the Stage 0 inventory, including daylight
-  saving gaps/overlaps. Prefer additive migration, backfill, and validation before
-  removing legacy fields; seek approval for destructive steps.
+      and consistent `Europe/Bratislava` presentation. Reuse the server policy
+      established in Stage 2 rather than adding a second deadline implementation.
+- [ ] Confirm timestamp provenance under the Stage 0 preservation plan before
+      planning conversion, including daylight saving gaps/overlaps. Prefer additive
+      migration, backfill, and validation before removing legacy fields; seek approval
+      for destructive steps.
 - [ ] Clearly distinguish an unrecorded result from a valid `0:0` result in the
-  schema, queries, UI, and scoring eligibility.
+      schema, queries, UI, and scoring eligibility.
 - [ ] Trace and remove SportsDB callers, adapter code, configuration requirements,
-  and obsolete external-ID requirements without dropping historical matches.
+      and obsolete external-ID requirements without dropping historical matches.
 
 **Complete when:** authorized participants can manage matches manually, displayed
 times and server deadlines agree across machine time zones, and tested upgrades
@@ -231,15 +256,15 @@ match-rescheduling rules before implementing behavior not covered by AGENTS.md.
 ### Scope
 
 - [ ] Move prediction UI, forms, versioned actions, rules, and persistence into
-  `src/features/predictions/`.
+      `src/features/predictions/`.
 - [ ] Use React Hook Form with Zod field feedback and authoritative server checks.
 - [ ] Make prediction writes and associated participant statistics atomic. Handle
-  concurrent first submissions, retries, and edits without duplicate predictions
-  or inflated counts.
+      concurrent first submissions, retries, and edits without duplicate predictions
+      or inflated counts.
 - [ ] Recheck deadlines and visibility against the new timestamp representation;
-  test immediately before, exactly at, and after kickoff.
+      test immediately before, exactly at, and after kickoff.
 - [ ] Scope TanStack Query keys by user and tournament, refresh affected reads,
-  and ensure session changes cannot reuse another user's private cached data.
+      and ensure session changes cannot reuse another user's private cached data.
 
 **Complete when:** prediction creation and editing work before kickoff, are
 rejected at/after kickoff, and preserve consistent counts under retries and
@@ -253,13 +278,13 @@ requires separate approval.
 ### Scope
 
 - [ ] Extract pure scoring calculations and migrate scoring and leaderboard
-  behavior into their owning slices with explicit interfaces.
+      behavior into their owning slices with explicit interfaces.
 - [ ] Preserve the agreed non-stacking 3/1/0 awards and test wins, losses, draws,
-  exact scores, unrecorded results, and participants without predictions.
+      exact scores, unrecorded results, and participants without predictions.
 - [ ] Make recalculation repeatable and safe after corrected results and repeated
-  or concurrent triggers. Update derived statistics consistently.
+      or concurrent triggers. Update derived statistics consistently.
 - [ ] Agree on when recalculation runs after result entry and the remaining role
-  of the Vercel cron. Resolve leaderboard tie behavior before changing ranking.
+      of the Vercel cron. Resolve leaderboard tie behavior before changing ranking.
 - [ ] Refresh affected leaderboard reads without leaking data between tournaments.
 
 **Complete when:** leaderboards match source predictions/results, rerunning
@@ -273,14 +298,14 @@ and the protected cron uses the same scoring implementation.
 ### Scope
 
 - [ ] Move remaining profile/user behavior into its owning slice while preserving
-  Auth.js account and session relationships.
+      Auth.js account and session relationships.
 - [ ] Finish relocating feature UI and genuinely shared shell/primitives. Keep
-  pages thin and default to Server Components; retain TanStack Query only where
-  interactive client data justifies it.
+      pages thin and default to Server Components; retain TanStack Query only where
+      interactive client data justifies it.
 - [ ] Complete form migration and loading, empty, failed, and stale states. Replace
-  misleading placeholder content with real data or a clearly labeled empty state.
+      misleading placeholder content with real data or a clearly labeled empty state.
 - [ ] Verify keyboard use, focus, form labels, mobile layout, contrast, dark mode,
-  and reduced-motion behavior across the principal workflows.
+      and reduced-motion behavior across the principal workflows.
 
 **Complete when:** active UI uses the intended feature interfaces and shared
 primitives, remaining client boundaries are justified, and critical user journeys
@@ -293,20 +318,20 @@ work on desktop and mobile without custom `useEffect` usage.
 ### Scope
 
 - [ ] Remove temporary bridges and obsolete root-level application folders only
-  after verifying that active callers have migrated. Preserve unrelated work and
-  use call/import analysis rather than treating dead-code flags as proof.
+      after verifying that active callers have migrated. Preserve unrelated work and
+      use call/import analysis rather than treating dead-code flags as proof.
 - [ ] Remove superseded contracts only after migrating their callers; finish
-  `*.types.ts` naming and verify that imports respect feature interfaces.
+      `*.types.ts` naming and verify that imports respect feature interfaces.
 - [ ] Complete CI coverage for formatting, lint, types, unit/integration tests,
-  empty/upgrade migration verification, secret checks, and production build.
+      empty/upgrade migration verification, secret checks, and production build.
 - [ ] Update README setup/deployment guidance and AGENTS.md's current-state section
-  to reflect the actual implementation rather than the original snapshot.
+      to reflect the actual implementation rather than the original snapshot.
 - [ ] Verify clean installation and the full journey: Google sign-in, tournament
-  creation, open/invite joining, manual match creation, prediction, kickoff
-  visibility, result entry/correction, and leaderboard recalculation.
+      creation, open/invite joining, manual match creation, prediction, kickoff
+      visibility, result entry/correction, and leaderboard recalculation.
 - [ ] Rehearse migration and restore against disposable data before approving any
-  real deployment. State which browser journeys were manual versus automated;
-  request approval before adding browser-test dependencies.
+      real deployment. State which browser journeys were manual versus automated;
+      request approval before adding browser-test dependencies.
 
 **Complete when:** all required checks pass, migration and restore verification is
 documented in the conversation, legacy paths are no longer used, and the human

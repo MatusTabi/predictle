@@ -6,6 +6,7 @@ import {
     updatePrediction,
 } from './repository';
 import { PredictionRequestDTO } from './types';
+import { hasPredictionDeadlinePassed } from './deadline';
 
 export const submitPrediction = async (prediction: PredictionRequestDTO) => {
     const match = await getById(prediction.matchId);
@@ -16,7 +17,7 @@ export const submitPrediction = async (prediction: PredictionRequestDTO) => {
 
     const matchStartDate = new Date(`${match.date}T${match.time}`);
 
-    if (matchStartDate <= new Date()) {
+    if (hasPredictionDeadlinePassed(matchStartDate, new Date())) {
         throw new Error('Match has already started');
     }
 

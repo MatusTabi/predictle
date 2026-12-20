@@ -41,17 +41,14 @@ const MatchCard = ({ match }: MatchCardProps) => {
     const hasStarted = now >= matchStartDate;
     const isLive =
         hasStarted && now < new Date(matchStartDate.getTime() + liveWindowMs);
-    const shouldShowFinishedTag = currentMatch.hasEnded || (hasStarted && !isLive);
+    const shouldShowFinishedTag =
+        currentMatch.hasEnded || (hasStarted && !isLive);
     const predictionsClosed = hasStarted || currentMatch.hasEnded;
-    const canEdit = currentMatch.predicted && !hasStarted && !currentMatch.hasEnded;
+    const canEdit =
+        currentMatch.predicted && !hasStarted && !currentMatch.hasEnded;
 
     const canSubmit = () => {
-        if (
-            !isEditing ||
-            hasStarted ||
-            currentMatch.hasEnded ||
-            isPending
-        ) {
+        if (!isEditing || hasStarted || currentMatch.hasEnded || isPending) {
             return false;
         }
 
