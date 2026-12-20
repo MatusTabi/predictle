@@ -126,7 +126,9 @@ export const getByTournamentWithPredictions = async (
         .from(matches)
         .leftJoin(predictions, eq(predictions.matchId, matches.id))
         .leftJoin(users, eq(predictions.userId, users.id))
-        .where(and(eq(matches.tournamentId, tournamentId), eq(matches.date, date)))
+        .where(
+            and(eq(matches.tournamentId, tournamentId), eq(matches.date, date)),
+        )
         .orderBy(asc(matches.date), asc(matches.time));
 };
 
@@ -214,7 +216,10 @@ export const setTournamentMatchScore = async ({
         .update(matches)
         .set({ homeScore, awayScore })
         .where(
-            and(eq(matches.id, matchId), eq(matches.tournamentId, tournamentId)),
+            and(
+                eq(matches.id, matchId),
+                eq(matches.tournamentId, tournamentId),
+            ),
         )
         .returning();
 

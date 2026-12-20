@@ -58,7 +58,10 @@ export const getTournamentBySlug = async (
 
     const playerCounts = await getTournamentParticipantCounts([tournament.id]);
 
-    return dbTournamentToDetailDto(tournament, playerCounts[tournament.id] ?? 0);
+    return dbTournamentToDetailDto(
+        tournament,
+        playerCounts[tournament.id] ?? 0,
+    );
 };
 
 export type CreateTournamentPayload = {

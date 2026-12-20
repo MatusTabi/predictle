@@ -21,7 +21,9 @@ const MobileMenu = () => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-label={
+                    isOpen ? 'Close navigation menu' : 'Open navigation menu'
+                }
                 aria-expanded={isOpen}
                 onClick={() => setIsOpen((current) => !current)}
             >
