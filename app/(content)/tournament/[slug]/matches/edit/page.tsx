@@ -3,9 +3,13 @@ import {
     endTournamentMatchAction,
 } from '@/backend/matches/action';
 import { getRecentUnendedTournamentMatches } from '@/backend/matches/service';
-import { getTournamentBySlug } from '@/backend/tournament/service';
+import {
+    canAccessTournament,
+    getTournamentBySlug,
+} from '@/backend/tournament/service';
 import { Button } from '@/components/ui/button';
 import { notFound } from 'next/navigation';
+import TournamentAccessNotice from '@/components/tournament/access-notice';
 
 type CreateTournamentMatchPageProps = {
     params: Promise<{ slug: string }>;
@@ -19,6 +23,15 @@ const CreateTournamentMatchPage = async ({
 
     if (!tournament) {
         notFound();
+    }
+
+    if (!(await canAccessTournament(tournament.id))) {
+        return (
+            <main className="p-8">
+                <h1 className="mb-6 text-3xl font-bold">{tournament.title}</h1>
+                <TournamentAccessNotice tournament={tournament} />
+            </main>
+        );
     }
 
     const recentMatches = await getRecentUnendedTournamentMatches(

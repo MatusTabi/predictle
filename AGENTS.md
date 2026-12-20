@@ -62,13 +62,16 @@ src/
     ui/                # Genuinely shared UI primitives and application shell
     server/            # Database connection and validated server configuration
 tests/
+  unit/                # Unit tests grouped by owning feature
   integration/         # Cross-feature and cross-boundary integration tests
+  support/             # Shared fixtures and isolated test probes
 ```
 
 - Each slice owns its UI, Server Actions, business rules, queries, persistence
-  schema, domain types, and colocated unit tests. Introduce internal folders only
-  when the feature needs them. Keep generated migrations in a shared migration
-  history.
+  schema, and domain types. Keep all tests under `tests/`, with each slice's unit
+  tests in `tests/unit/<feature>/`; retain this layout when moving application code
+  into `src/features/`. Introduce internal folders only when the feature needs
+  them. Keep generated migrations in a shared migration history.
 - Keep business logic independent of React, Next.js request state, and database
   access so it can be tested directly. Resolve sessions at server boundaries and
   pass explicit user and tournament context into the relevant operations.

@@ -2,7 +2,8 @@
 
 import { useMutation } from '@tanstack/react-query';
 
-import { submitPredictionAction, type SubmitPredictionInput } from './action';
+import { submitPredictionAction } from './action';
+import type { SubmitPredictionInput } from './prediction.types';
 
 export const useSubmitPredictionMutation = () => {
     return useMutation({

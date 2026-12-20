@@ -1,32 +1,17 @@
 'use server';
 
-import { auth } from '@/auth/auth';
+import { revalidatePath } from 'next/cache';
 import { submitPrediction } from './service';
-import { getMatchById } from '@/backend/matches/service';
-
-export type SubmitPredictionInput = {
-    matchId: string;
-    homeScore: number;
-    awayScore: number;
-};
+import { getMatchById } from '../matches/service';
+import type { SubmitPredictionInput } from './prediction.types';
 
 export const submitPredictionAction = async (
     payload: SubmitPredictionInput,
 ) => {
-    const session = await auth();
+    const matchId = await submitPrediction(payload);
+    const match = await getMatchById(matchId);
 
-    if (!session?.user?.id) {
-        throw new Error('Unauthorized');
-    }
-
-    await submitPrediction({
-        userId: session.user.id,
-        matchId: payload.matchId,
-        homeScore: payload.homeScore,
-        awayScore: payload.awayScore,
-    });
-
-    const match = await getMatchById(payload.matchId);
+    revalidatePath('/tournament', 'layout');
 
     return { success: true, match };
 };

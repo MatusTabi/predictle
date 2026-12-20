@@ -1,5 +1,9 @@
-import { Tournament } from '@/db';
-import { ActiveTournament, TournamentDetailDTO, TournamentDTO } from './types';
+import type { Tournament } from '@/db/schema';
+import type {
+    ActiveTournament,
+    TournamentDetailDTO,
+    TournamentDTO,
+} from './types';
 
 export const dbTournamentToActiveTournamentDtoList = (
     tournament: ActiveTournament[],

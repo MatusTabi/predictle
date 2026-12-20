@@ -7,17 +7,14 @@ import NoActiveTournament from '@/components/tournament/no-active-tournament';
 
 const TournamentPage = async () => {
     const session = await auth();
-    const activeTournaments = await getActiveTournaments(
-        session?.user?.id ?? '',
-    );
-    const availableTournaments = await getAvailableTournaments(
-        session?.user?.id ?? '',
-    );
+    const activeTournaments = await getActiveTournaments();
+    const availableTournaments = await getAvailableTournaments();
 
     return (
         <NoActiveTournament
             activeTournaments={activeTournaments}
             availableTournaments={availableTournaments}
+            viewerId={session?.user?.id ?? null}
         />
     );
 

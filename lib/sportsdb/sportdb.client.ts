@@ -1,3 +1,5 @@
+import 'server-only';
+
 const API_KEY = process.env.SPORTSDB_API_KEY;
 const BASE_URL = process.env.SPORTSDB_BASE_URL;
 

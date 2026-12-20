@@ -1,10 +1,7 @@
 'use client';
 
 import type { TournamentTableRow } from '@/backend/leaderboard/types';
-import type {
-    TournamentMatchesByDayDTO,
-    TournamentMatchWithPredictionsDTO,
-} from '@/backend/matches/types';
+import type { TournamentMatchesByDayDTO } from '@/backend/matches/types';
 import DateNavigator from '@/components/filter/date-navigator';
 import { useRouter } from 'next/navigation';
 import { startTransition } from 'react';
@@ -33,10 +30,6 @@ const toDateParam = (date: Date) => {
     const day = String(date.getDate()).padStart(2, '0');
 
     return `${year}-${month}-${day}`;
-};
-
-const hasMatchStarted = (match: TournamentMatchWithPredictionsDTO) => {
-    return new Date() >= new Date(`${match.date}T${match.startTime}`);
 };
 
 const TournamentMatchesContent = ({
@@ -116,7 +109,7 @@ const TournamentMatchesContent = ({
                                 </div>
 
                                 <div className="max-h-60 overflow-y-auto rounded-lg border border-inverse-on-surface bg-surface">
-                                    {!hasMatchStarted(match) ? (
+                                    {!match.predictionsVisible ? (
                                         <p className="p-4 text-sm text-on-surface/70">
                                             User predictions are hidden until
                                             this match starts.

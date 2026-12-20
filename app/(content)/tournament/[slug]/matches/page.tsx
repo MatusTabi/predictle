@@ -2,12 +2,15 @@ import { getTournamentMatchesWithPredictions } from '@/backend/matches/service';
 import {
     getTournamentBySlug,
     getTournamentParticipants,
+    canAccessTournament,
 } from '@/backend/tournament/service';
 import TournamentMatchesContent from '@/components/tournament/tournament-matches-content';
 import { Button } from '@/components/ui/button';
 import { Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import TournamentAccessNotice from '@/components/tournament/access-notice';
+import { toBratislavaDateTime } from '@/backend/matches/start-time';
 
 type TournamentMatchesPageProps = {
     params: Promise<{ slug: string }>;
@@ -15,12 +18,7 @@ type TournamentMatchesPageProps = {
 };
 
 const today = () => {
-    const date = new Date();
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
+    return toBratislavaDateTime(new Date()).date;
 };
 
 const TournamentMatchesPage = async ({
@@ -32,6 +30,15 @@ const TournamentMatchesPage = async ({
 
     if (!tournament) {
         notFound();
+    }
+
+    if (!(await canAccessTournament(tournament.id))) {
+        return (
+            <main className="p-8">
+                <h1 className="mb-6 text-3xl font-bold">{tournament.title}</h1>
+                <TournamentAccessNotice tournament={tournament} />
+            </main>
+        );
     }
 
     const selectedDate = date ?? today();

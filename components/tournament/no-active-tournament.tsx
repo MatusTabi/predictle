@@ -13,19 +13,49 @@ import { useTournamentsQuery } from '@/backend/tournament/query';
 type NoActiveTournamentsProps = {
     activeTournaments: TournamentDTO[];
     availableTournaments: TournamentDTO[];
+    viewerId: string | null;
 };
 
 const NoActiveTournaments = ({
     activeTournaments,
     availableTournaments,
+    viewerId,
 }: NoActiveTournamentsProps) => {
-    const { data } = useTournamentsQuery({
-        activeTournaments,
-        availableTournaments,
+    const { data, isError, refetch } = useTournamentsQuery({
+        viewerId,
+        data: { activeTournaments, availableTournaments },
     });
+
+    if (!data) {
+        if (isError) {
+            return (
+                <section className="p-8">
+                    <p role="alert">Unable to load tournaments.</p>
+                    <Button
+                        onClick={() => {
+                            void refetch();
+                        }}
+                    >
+                        Try again
+                    </Button>
+                </section>
+            );
+        }
+
+        return (
+            <p role="status" className="p-8">
+                Loading tournaments…
+            </p>
+        );
+    }
 
     return (
         <div className="flex flex-col flex-1 min-w-0 gap-4 p-4 sm:p-6 lg:p-8">
+            {isError && (
+                <p role="alert">
+                    Unable to refresh. Showing previously loaded tournaments.
+                </p>
+            )}
             {data.activeTournaments.length > 0 ? (
                 <ActiveTournamentComponent
                     tournaments={data.activeTournaments}

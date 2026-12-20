@@ -17,7 +17,7 @@
         "knip": "knip --no-exit-code",
         "typecheck": "tsc --noEmit",
         "test": "bun run test:unit && bun run test:integration",
-        "test:unit": "bun --no-env-file test ./backend",
+        "test:unit": "bun --no-env-file test ./tests/unit",
         "test:integration": "bun --no-env-file test ./tests/integration",
         "check": "bun run format:check && bun run lint && bun run knip && bun run typecheck && bun run test",
         "prepare": "husky",
