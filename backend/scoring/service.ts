@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { db, matches, predictions, tournamentParticipant } from '@/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { calculatePredictionAward } from './rules';

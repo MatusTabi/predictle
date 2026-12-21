@@ -18,13 +18,13 @@
         "typecheck": "tsc --noEmit",
         "test": "bun run test:unit && bun run test:integration",
         "test:unit": "bun --no-env-file test ./tests/unit",
-        "test:integration": "bun --no-env-file test ./tests/integration",
+        "test:integration": "bun --no-env-file test ./tests/integration --path-ignore-patterns '**/migrations/**'",
+        "test:migrations": "bun --no-env-file test ./tests/integration/migrations",
         "check": "bun run format:check && bun run lint && bun run knip && bun run typecheck && bun run test",
         "prepare": "husky",
-        "db:push": "drizzle-kit push",
-        "db:seed": "tsx --env-file=.env db/seed.ts",
-        "db:generate-local": "drizzle-kit generate",
-        "db:migrate-local": "drizzle-kit migrate"
+        "db:generate": "drizzle-kit generate --config=drizzle.generate.config.ts",
+        "db:check": "drizzle-kit check --config=drizzle.generate.config.ts",
+        "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts"
     },
     "dependencies": {
         "@auth/drizzle-adapter": "^1.2.2",

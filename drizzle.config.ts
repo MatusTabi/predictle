@@ -1,21 +1,27 @@
-import { config as loadEnv } from 'dotenv';
+import { loadEnvFile } from 'node:process';
 import type { Config } from 'drizzle-kit';
+import generation from './drizzle.generate.config';
+import { parseDatabaseConfiguration } from './lib/server/configuration';
 
-loadEnv({ path: '.env' });
-
-const url = process.env.DATABASE_URL;
-const authToken = process.env.DATABASE_AUTH_TOKEN;
-
-if (!url) {
-    throw new Error('Missing DATABASE_URL. Set it in .env');
+try {
+    loadEnvFile('.env');
+} catch (error) {
+    if (
+        typeof error !== 'object' ||
+        error === null ||
+        !('code' in error) ||
+        error.code !== 'ENOENT'
+    ) {
+        throw new Error('Cannot load migration environment configuration.');
+    }
 }
 
+const database = parseDatabaseConfiguration(process.env);
+
 export default {
-    schema: './db/schema',
-    out: './drizzle',
-    dialect: 'turso',
+    ...generation,
     dbCredentials: {
-        url,
-        authToken,
+        url: database.url,
+        authToken: database.authToken,
     },
 } satisfies Config;

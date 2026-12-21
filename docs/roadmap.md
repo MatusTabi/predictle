@@ -29,19 +29,20 @@ does not authorize dependency installation, database changes, or deployment.
 
 ## Progress
 
-**Stage 0** is complete with human acceptance. Baseline checks and source workflow
-mapping are complete, and the preservation plan is agreed. Protected database
-inspection and restore rehearsal are deferred to explicitly authorized migration
-preparation, not reported as completed. Evidence remains in the conversation.
-**Stages 1 and 2** are complete with human acceptance. Stages 3–10 are
-**Not started**.
+**Stage 0** is complete with human acceptance. Baseline checks, source workflow
+mapping, and the preservation plan were agreed there. Local database inspection
+and restore rehearsal were subsequently verified in authorized Stage 3 preparation;
+remote inspection/recovery remain deferred. Evidence remains in the conversation.
+**Stages 1–3** are complete with human acceptance. Stage 3 was accepted on
+2026-12-21 after implementation verification and final Critic approval, under
+accepted ADR-008/009/010. Stages 4–10 are **Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
 | 0     | Known baseline and data-preservation plan                      | Complete    |
 | 1     | Bun tooling and a minimal test safety net                      | Complete    |
 | 2     | Critical server-side access and privacy rules                  | Complete    |
-| 3     | Reproducible migrations and validated configuration            | Not started |
+| 3     | Reproducible migrations and validated configuration            | Complete    |
 | 4     | First complete vertical slice and versioned internal interface | Not started |
 | 5     | Tournament settings, open joining, and invite links            | Not started |
 | 6     | Manual match management and unambiguous time handling          | Not started |
@@ -75,8 +76,9 @@ they are a starting snapshot, not permanent descriptions of the application.
       currently available tooling. Report existing failures and configuration gaps.
 - [x] Map sign-in, tournament creation/joining, match management, prediction
       submission, result entry, and leaderboard display through their current callers.
-- [x] Confirm the databases to protect without exposing credentials or modifying
-      their data: `local.db` and the remote database configured in `.env`.
+- [x] Identify the databases to protect without exposing credentials or modifying
+      their data: `local.db` and the human's remote Turso database. Stage 3 corrected
+      the initial assumption about `.env`: it currently selects the local file.
 - [x] Agree on backup/restore verification and explicitly defer protected schema
       inspection and stored-row timestamp provenance checks to migration preparation.
 
@@ -155,23 +157,34 @@ waiting for folder migration. Do not invent invite behavior before Stage 5.
 
 **Depends on:** Stage 2 and explicit authorization for migration preparation under
 the Stage 0 preservation plan. **Type:** infrastructure refactoring and
-data-integrity work.
+data-integrity work. See [BET-003](bets/BET-003.md) and its
+[approved design](bets/BET-003-design.md) for the confirmed scope.
+
+The human authorized local backup/restore verification and then deferred Turso
+inspection/recovery until before its first real migration. The inspected `.env`
+selects `local.db`, not a remote target. Local backup and isolated restore succeeded;
+neither original receives migrations or ledger adoption in this stage. Claimed
+remote schema equality is not verified evidence. Migration checks are local only,
+outside CI and ordinary test/check scripts; the human declined automated secret
+checks. These are explicit exceptions to the original roadmap scope.
 
 ### Scope
 
-- [ ] Complete the deferred schema inventory and backup/restore verification under
-      the Stage 0 preservation plan before migrating any persistent database.
-- [ ] Establish a reviewed, version-controlled migration baseline reconciled with
-      existing databases. Do not blindly apply initial table creation to a populated
-      database or mark an unknown schema as migrated.
-- [ ] Track migration files and metadata; remove persistent `db:push` workflows
+- [x] Complete authorized local schema inventory and backup/restore verification.
+      Turso preparation is explicitly deferred until before its first persistent
+      migration, following the Stage 0 preservation plan.
+- [x] Establish a reviewed, version-controlled baseline matching the verified local
+      schema. Require target-specific reconciliation before future remote adoption;
+      never blindly create populated tables or stamp an unknown schema.
+- [x] Track migration files and metadata; remove persistent `db:push` workflows
       from the normal development/deployment path.
-- [ ] Add isolated checks for empty-database installation and upgrades with
+- [x] Add isolated local-only checks for empty-database installation and upgrades with
       representative existing records. Test constraints and rollback on write failure.
-- [ ] Centralize Zod-validated server configuration and server-only database access.
+- [x] Centralize Zod-validated server configuration and server-only database access.
       Support the agreed local test setup without weakening deployed configuration.
-- [ ] Add a secret-free `.env.example`, allowing that specific file through the
-      existing environment-file ignore rule. Establish approved secret checks.
+- [x] Add a secret-free `.env.example`, allowing that specific file through the
+      existing environment-file ignore rule. Automated secret checks are excluded
+      by the human's explicit decision.
 
 **Complete when:** migration history reproduces the schema, upgrades preserve
 fixtures, invalid configuration fails safely, and no test needs production
@@ -328,8 +341,10 @@ work on desktop and mobile without custom `useEffect` usage.
       use call/import analysis rather than treating dead-code flags as proof.
 - [ ] Remove superseded contracts only after migrating their callers; finish
       `*.types.ts` naming and verify that imports respect feature interfaces.
-- [ ] Complete CI coverage for formatting, lint, types, unit/integration tests,
-      empty/upgrade migration verification, secret checks, and production build.
+- [ ] Complete CI coverage for formatting, lint, types, non-migration
+      unit/integration tests, and production build. Keep empty/upgrade migration
+      verification local only and omit automated secret checks, per the human's
+      Stage 3 decision, unless separately reauthorized.
 - [ ] Update README setup/deployment guidance and AGENTS.md's current-state section
       to reflect the actual implementation rather than the original snapshot.
 - [ ] Verify clean installation and the full journey: Google sign-in, tournament

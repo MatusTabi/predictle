@@ -1,5 +1,5 @@
-import { TournamentParticipant } from '@/db';
-import { TournamentParticipantDTO } from './types';
+import type { TournamentParticipant } from '@/db/schema';
+import type { TournamentParticipantDTO } from './types';
 
 export const tournamentParticipantEntityToDTOList = (
     entities: TournamentParticipant[],

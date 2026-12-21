@@ -145,9 +145,9 @@ tests/
 - Never put secrets in `NEXT_PUBLIC_*`, client bundles, logs, fixtures, or
   committed environment files. Keep local secret files ignored and maintain a
   secret-free `.env.example` with required variable names and guidance.
-- Check staged changes for exposed credentials and provide secret checking in
-  CI. Ask before adding a scanner dependency or third-party action. Report
-  accidental exposure without repeating the value.
+- Review staged diffs for exposed credentials and report accidental exposure
+  without repeating the value. The human declined automated secret checks;
+  do not add a scanner or secret-checking hook/CI step without new approval.
 
 ## Time and user experience
 
@@ -184,9 +184,11 @@ tests/
   tournament access, invite-only and open joining, prediction visibility,
   participant isolation, scoring, and migrations. Use isolated disposable libSQL
   databases, never the application's persistent database.
-- Use Husky for fast pre-commit checks. Keep comprehensive checks in GitHub
-  Actions: formatting, lint, type checking, unit and integration tests, migration
-  verification, secret checks, and a production build. Keep CI and local scripts
+- Use Husky for fast pre-commit checks. GitHub Actions runs formatting, lint,
+  type checking, unit and non-migration integration tests, and a disposable
+  production build. By explicit human choice, migration verification is a
+  separately invoked local check, outside CI and the ordinary test/check scripts;
+  automated secret checks are not adopted. Keep the remaining CI/local commands
   aligned.
 - Run Knip locally and in CI as report-only initially, outside the fast pre-commit
   hook. Keep findings visible; configuration or execution errors must still fail.
@@ -200,12 +202,15 @@ tests/
 
 This document defines the agreed target, not a claim that every tool, layout, or
 feature is already implemented. The repository currently uses root-level
-`app/`, `components/`, `backend/`, `db/`, and `lib/`. Stage 1 introduces Bun with
-`bun.lock`, ESLint, Prettier, report-only Knip, Husky, and an initial isolated test
-safety net. CI commands cover formatting, lint, analysis, types, unit/integration
-tests, and a disposable build. Comprehensive feature tests, migration verification,
-secret scanning, React Hook Form, vertical slices, and explicit internal API
-versioning must not be assumed to exist. Check the roadmap for stage acceptance.
+`app/`, `components/`, `backend/`, `db/`, and `lib/`. Stages 1–2 established Bun,
+ESLint/Prettier, report-only Knip, Husky, and guarded access/privacy tests. Stage 3
+adds tracked Drizzle history, local-only migration verification, and validated
+server configuration under `lib/server/`; check the roadmap for human acceptance.
+Existing application databases have not been adopted or migrated. Before their
+first migration, follow README's target-specific backup/restore and baseline
+adoption procedure; remote schema equivalence remains unverified. Comprehensive
+later-stage feature coverage, React Hook Form, vertical slices, and explicit
+internal API versioning must not be assumed to exist.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

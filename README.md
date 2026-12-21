@@ -24,6 +24,16 @@ need application configuration, but verification below needs no real credentials
 Do not run seed, push, or migration commands against existing data without the
 roadmap's explicit database authorization and backup/restore preparation.
 
+Use `.env.example` as guidance when creating a **new** private `.env`; do not
+overwrite existing configuration. For a fresh development database, deliberately
+select a new file (the example uses `file:development.db`) and then run
+`bun run db:migrate`. This is not permission to migrate the protected `local.db`.
+Production runtime requires a secure Turso URL and token. Google credentials and
+`NEXTAUTH_SECRET` are required for sign-in; optional `NEXTAUTH_URL` must be HTTPS in
+production. Missing/blank `CRON_SECRET` disables scoring with HTTP 503. Validation
+errors name invalid variables without printing their values. SportsDB settings
+are not required by the active configuration.
+
 ## Checks
 
 ```bash
@@ -36,7 +46,8 @@ bun run test:integration
 bun run build
 ```
 
-`bun run check` runs all checks except the build. `bun run format` applies Prettier.
+`bun run check` runs the ordinary checks except the build. It deliberately excludes
+the separate local migration suite. `bun run format` applies Prettier.
 CI runs the listed commands. Knip reports unused code/dependencies without failing
 for findings; configuration and execution errors still fail. Review findings before
 any cleanup. Knip's Drizzle plugin is disabled to keep database configuration from
@@ -55,21 +66,122 @@ integration/tooling tests in `tests/integration/`, and fixtures/isolated probes 
 runs the action-adapter probe in a separate process to isolate its module mocks.
 Tests preload guards against persistent/network libSQL URLs and imports
 of the application database, seed, or migration configuration. Every database fixture
-owns a new in-memory libSQL client, uses source-schema DDL and deterministic rows,
-and closes the client. Never use application credentials or databases in tests.
+owns a new in-memory libSQL client and closes it. Ordinary integration tests use
+source-schema DDL; the separate local migration suite executes committed history.
+All fixture records are synthetic. Never use application credentials or databases
+in tests. Live configuration imports are also blocked by the test preload.
 
 The initial rollback test uses a real Drizzle transactional batch. The installed
 libSQL driver's interactive transaction API detaches its connection, so ordinary
 `:memory:` clients do not retain their schema across that API. File-backed
-interactive transactions and migration upgrades remain for later roadmap stages.
+interactive transactions remain for later roadmap stages.
 The initial pure scoring/deadline tests alone are not proof of action authorization,
 visibility, or migration safety. Stage 2 adds production-operation and adapter tests
 for access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
-Live OAuth/browser transitions, DST disambiguation, and migration safety remain
-outside this test coverage.
+Stage 3's separate suite covers empty installation, legacy adoption/upgrades,
+preserved timestamps/relationships, constraints, repeat application, and schema/data
+rollback on failed migrations. Live OAuth/browser transitions, DST disambiguation,
+and file/remote migration behavior remain outside this coverage.
 
 CI builds its secret-free checkout with an in-memory database URL and dummy auth
 settings. For local verification, use a disposable checkout without local environment
 files or databases, and the same dummy settings from CI. Do not run verification
 against the protected application configuration. The build needs network access for
 the existing Google fonts. No deployment occurs.
+
+Memory database configuration is allowed only during Next's production-build phase,
+not production runtime. Deployed runtime needs a secure `libsql:`/HTTPS URL and a
+token. Arbitrary local files are rejected for production verification builds.
+
+## Migration workflow
+
+SQL migrations, journal, and snapshots live in `drizzle/` and are versioned together.
+Use the existing Drizzle CLI, not schema push or a custom runner:
+
+```bash
+# After changing db/schema/, generate and review the SQL and metadata.
+bun run db:generate --name=describe_the_change
+bun run db:check
+bun run test:migrations
+
+# Only for an intentionally selected new database or an already adopted target.
+bun run db:migrate
+```
+
+Generation and `db:check` use `drizzle.generate.config.ts`: they do not load
+application environment files, require credentials, or connect to a database.
+`db:check` checks metadata consistency; the local migration suite also checks source
+schema agreement, clean installation, and representative upgrades. Applied SQL,
+journal timestamps, and snapshots are immutable; add a new migration for later
+changes instead of editing history.
+
+Migration uses `drizzle.config.ts`, loads an optional private `.env` through Node's
+built-in loader, respects already supplied environment values, and validates the
+explicit database URL/token. There is no implicit default target. **Always verify
+the selected target first.** A command name does not authorize persistent changes.
+
+By explicit human choice, `test:migrations` is **local only**: it is excluded from
+ordinary `test:integration`, `test`, `check`, CI, and pre-commit. Automated secret
+scanning is not adopted. Existing formatting/lint/type/test/build CI checks remain.
+Do not use bare `bun test` when intending this separation: it discovers all suites.
+
+The old destructive `db/seed.ts` is unsupported legacy code, not a migration or
+fixture tool. Its package shortcut and the schema-push shortcut were removed;
+do not run it against existing application data.
+
+### Existing databases: one-time baseline adoption
+
+**Do not run the migration command on a populated, unadopted database.** Initial
+table creation will fail, and the standard migrator may create an empty ledger.
+It does not automatically verify or adopt existing schemas. Kit 0.31.10 has no
+`pull --init`; newer-version instructions do not apply to this installed version.
+
+Before each target's first migration:
+
+1. Identify the target privately and obtain explicit preparation authorization.
+   For the real operation, pause application writes until post-migration checks
+   pass; otherwise recovery could lose writes made after the backup.
+2. Take a current backup and restore it into a disposable database. For Turso,
+   verify backup freshness; a plain export can lag. Keep backups private and verify
+   the supported recovery procedure before any original is changed.
+3. Compare the restored schema with **`0000_baseline.sql`**, not the latest source:
+   every table/column/type/nullability/default/primary key, unique index, foreign key
+   and cascade policy, view, trigger, and ledger state. Verify counts, integrity,
+   relationships, duplicates/orphans, and pending migration applicability. The
+   prediction default at this baseline is the fixed literal
+   `2026-06-11T18:28:45.867Z`, not the later UTC expression. Unknown differences or
+   an existing/unknown ledger require reconciliation and approval, never stamping.
+4. **Only after proving this exact baseline and absence of an existing ledger**,
+   rehearse the following ledger SQL on the disposable copy using an approved
+   SQLite/libSQL SQL client in one connection. Stop on any error and roll back;
+   do not continue a partially failed script. This is not general schema repair.
+
+```sql
+BEGIN IMMEDIATE;
+CREATE TABLE __drizzle_migrations (
+    id SERIAL PRIMARY KEY,
+    hash text NOT NULL,
+    created_at numeric
+);
+INSERT INTO __drizzle_migrations (hash, created_at)
+VALUES (
+    '79b3a2232e82316d9f47261de38b6d4356f26712e2f651aa6fd54722c81fcc7e',
+    1797887746808
+);
+COMMIT;
+```
+
+5. On that copy, run standard migrations and verify counts, exact existing values,
+   constraints, relationships, and application compatibility. The default correction
+   uses libSQL's `ALTER COLUMN`; any generated index replacement is transactional.
+   A different future migration may rebuild tables and needs its own review.
+6. Present the rehearsal and recovery evidence for **separate human approval**
+   before adopting/migrating the original. Recheck the target and current backup,
+   repeat only the approved operation, verify it, and then resume writes. Do not
+   blindly restore over later writes if recovery becomes necessary.
+
+The baseline hash/timestamp above are frozen and tested against the committed
+initial migration. Never calculate an arbitrary replacement to force adoption.
+The local original has a verified private backup but has **not** been adopted or
+migrated. Turso schema equality, backup/restore, and remote execution remain deferred
+until before its first real migration. No deployment is authorized by these steps.

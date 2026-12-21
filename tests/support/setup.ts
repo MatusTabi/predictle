@@ -31,7 +31,9 @@ plugin({
         });
 
         build.onLoad(
-            { filter: /\/(?:db\/(?:index|seed)|drizzle\.config)\.ts$/ },
+            {
+                filter: /\/(?:db\/(?:index|seed)|drizzle\.config|lib\/server\/config)\.ts$/,
+            },
             () => {
                 throw new Error(
                     'Tests cannot import the application database, seed, or migration config.',
