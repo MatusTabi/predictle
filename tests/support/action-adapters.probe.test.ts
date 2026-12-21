@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { createServerFixture, form } from './server-fixture';
+import { parseCronSecret } from '../../lib/server/configuration';
 
 // Run only in a child test process: module mocks must not affect other suites.
 let fixture: Awaited<ReturnType<typeof createServerFixture>>;
@@ -12,6 +13,10 @@ const score = mock(async () => ({
 
 mock.module('../../auth/auth', () => ({
     auth: async () => (viewerId ? { user: { id: viewerId } } : null),
+}));
+
+mock.module('../../lib/server/config', () => ({
+    getCronSecret: () => parseCronSecret(process.env),
 }));
 
 mock.module('next/cache', () => ({
