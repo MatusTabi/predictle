@@ -206,11 +206,12 @@ feature is already implemented. The repository currently uses root-level
 ESLint/Prettier, report-only Knip, Husky, and guarded access/privacy tests. Stage 3
 adds tracked Drizzle history, local-only migration verification, and validated
 server configuration under `lib/server/`; check the roadmap for human acceptance.
-Existing application databases have not been adopted or migrated. Before their
-first migration, follow README's target-specific backup/restore and baseline
-adoption procedure; remote schema equivalence remains unverified. Comprehensive
-later-stage feature coverage, React Hook Form, vertical slices, and explicit
-internal API versioning must not be assumed to exist.
+The existing local and production Turso databases were adopted and migrated on
+2026-12-22; see README's migration workflow for the verified state. For any other
+existing, unadopted target, follow its target-specific backup/restore and baseline
+adoption procedure before the first migration. Comprehensive later-stage feature
+coverage, React Hook Form, vertical slices, and explicit internal API versioning
+must not be assumed to exist.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding
