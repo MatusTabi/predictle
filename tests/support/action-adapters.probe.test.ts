@@ -31,15 +31,12 @@ mock.module('next/navigation', () => ({
     },
 }));
 
-mock.module('../../backend/tournament/service', () => ({
-    getActiveTournaments: () =>
-        fixture.asUser(viewerId).tournaments.getActiveTournaments(),
-    getAvailableTournaments: () =>
-        fixture.asUser(viewerId).tournaments.getAvailableTournaments(),
-    joinTournament: (input: unknown) =>
-        fixture.asUser(viewerId).tournaments.joinTournament(input),
-    createTournament: (input: unknown) =>
-        fixture.asUser(viewerId).tournaments.createTournament(input),
+// Tournament probes execute its real runtime, boundary, operations and repository.
+// Only external infrastructure is substituted, within this isolated child.
+mock.module('server-only', () => ({}));
+
+mock.module('../../src/shared/server/database', () => ({
+    getDatabase: () => fixture.db,
 }));
 
 mock.module('../../backend/matches/service', () => ({
@@ -61,9 +58,10 @@ mock.module('../../backend/scoring/service', () => ({
 }));
 
 const matchActions = await import('../../backend/matches/action');
-const tournamentActions = await import('../../backend/tournament/action');
+const tournamentActions =
+    await import('../../src/features/tournaments/actions/v1');
 const predictionActions = await import('../../backend/predictions/action');
-const cron = await import('../../app/api/cron/score/route');
+const cron = await import('../../src/app/api/cron/score/route');
 
 beforeEach(async () => {
     fixture = await createServerFixture();
@@ -95,15 +93,17 @@ test('signed-out exported actions cannot write or invalidate', async () => {
             awayScore: 0,
         }),
     ).rejects.toThrow('Sign in');
-    await expect(tournamentActions.joinTournamentAction('cup')).rejects.toThrow(
-        'Sign in',
-    );
-    await expect(
-        tournamentActions.createTournamentAction(form({})),
-    ).rejects.toThrow('Sign in');
-    await expect(tournamentActions.getTournamentsAction()).rejects.toThrow(
-        'Sign in',
-    );
+    expect(
+        await tournamentActions.joinTournamentV1({ tournamentId: 'cup' }),
+    ).toMatchObject({ ok: false, code: 'UNAUTHENTICATED' });
+    expect(await tournamentActions.createTournamentV1({})).toMatchObject({
+        ok: false,
+        code: 'UNAUTHENTICATED',
+    });
+    expect(await tournamentActions.getTournamentsV1()).toMatchObject({
+        ok: false,
+        code: 'UNAUTHENTICATED',
+    });
     expect(await fixture.snapshot()).toEqual(before);
     expect(invalidations).toEqual([]);
 });
@@ -178,34 +178,78 @@ test('prediction adapter returns only the session owner prediction and refreshes
 });
 
 test('tournament list/join adapters use session identity and refresh after joining', async () => {
-    const before = await tournamentActions.getTournamentsAction();
+    const before = await tournamentActions.getTournamentsV1();
 
-    expect(before.activeTournaments.map((cup) => cup.id)).toEqual(['cup']);
-    expect(await tournamentActions.joinTournamentAction('other')).toEqual({
-        success: true,
+    expect(
+        before.ok && before.data.activeTournaments.map((cup) => cup.id),
+    ).toEqual(['cup']);
+    expect(
+        await tournamentActions.joinTournamentV1({
+            tournamentId: 'other',
+            userId: 'bob',
+        }),
+    ).toEqual({
+        ok: true,
+        data: { success: true },
     });
     expect(invalidations).toEqual(['/tournament']);
+    const after = await tournamentActions.getTournamentsV1();
+
+    expect(after.ok && after.data.activeTournaments).toHaveLength(2);
     expect(
-        (await tournamentActions.getTournamentsAction()).activeTournaments,
-    ).toHaveLength(2);
+        await fixture.asUser('bob').tournaments.canAccessTournament('cup'),
+    ).toBe(false);
 });
 
-test('create adapter preserves redirect without creator enrollment', async () => {
-    await expect(
-        tournamentActions.createTournamentAction(
-            form({
-                name: 'Adapter Cup',
-                category: 'football',
-                startDate: '2026-07-16T20:00',
-            }),
-        ),
-    ).rejects.toThrow('redirect:/tournament/adapter-cup');
+test('create v1 adapter returns detail without creator enrollment', async () => {
+    expect(
+        await tournamentActions.createTournamentV1({
+            name: 'Adapter Cup',
+            category: 'football',
+            startDate: '2026-07-16T20:00',
+        }),
+    ).toMatchObject({ ok: true, data: { slug: 'adapter-cup', players: 0 } });
     const created = await fixture
         .asUser(viewerId)
         .tournaments.getTournamentBySlug('adapter-cup');
 
     expect(created?.players).toBe(0);
     expect(invalidations).toEqual(['/tournament']);
+});
+
+test('v1 rejected inputs and persistence failures never invalidate or expose driver details', async () => {
+    const before = await fixture.snapshot();
+    const invalid = await tournamentActions.createTournamentV1({
+        name: '',
+        category: '',
+        startDate: 'invalid',
+    });
+
+    expect(invalid).toMatchObject({
+        ok: false,
+        code: 'INVALID_INPUT',
+        fieldErrors: { name: 'Enter a tournament name.' },
+    });
+    expect(
+        await tournamentActions.joinTournamentV1({ tournamentId: 'missing' }),
+    ).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+
+    await fixture.client.execute(
+        `CREATE TRIGGER reject_adapter_tournament BEFORE INSERT ON tournament BEGIN SELECT RAISE(ABORT, 'synthetic-private-adapter-driver'); END`,
+    );
+
+    const failed = await tournamentActions.createTournamentV1({
+        name: 'Rejected Cup',
+        category: 'football',
+        startDate: '2026-07-16T20:00',
+    });
+
+    expect(failed).toMatchObject({ ok: false, code: 'PERSISTENCE_ERROR' });
+    expect(JSON.stringify(failed)).not.toContain(
+        'synthetic-private-adapter-driver',
+    );
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
 });
 
 test('exported deprecated sync is disabled and leaves persistence unchanged', async () => {

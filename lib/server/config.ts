@@ -1,14 +1,8 @@
+// Temporary legacy facade; canonical server configuration lives under src/shared.
 import 'server-only';
 
-import {
-    parseAuthConfiguration,
-    parseCronSecret,
-    parseDatabaseConfiguration,
-} from './configuration';
-
-export const getDatabaseConfiguration = () =>
-    parseDatabaseConfiguration(process.env);
-
-export const getAuthConfiguration = () => parseAuthConfiguration(process.env);
-
-export const getCronSecret = () => parseCronSecret(process.env);
+export {
+    getAuthConfiguration,
+    getCronSecret,
+    getDatabaseConfiguration,
+} from '@/shared/server/config';

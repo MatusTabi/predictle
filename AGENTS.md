@@ -201,17 +201,21 @@ tests/
 ## Current state and scope
 
 This document defines the agreed target, not a claim that every tool, layout, or
-feature is already implemented. The repository currently uses root-level
-`app/`, `components/`, `backend/`, `db/`, and `lib/`. Stages 1–2 established Bun,
-ESLint/Prettier, report-only Knip, Husky, and guarded access/privacy tests. Stage 3
-adds tracked Drizzle history, local-only migration verification, and validated
-server configuration under `lib/server/`; check the roadmap for human acceptance.
+feature is already implemented. The router now lives in `src/app`; the tournament
+pilot owns its UI, rules, persistence, and v1 interface in
+`src/features/tournaments`. Pilot-required shared modules live in `src/shared`,
+while other workflows remain in root-level `components/`, `backend/`, `db/`, and
+`lib/` behind explicit compatibility bridges. See README's tournament boundaries
+section before changing those bridges. Stages 1–3 established Bun tooling, guarded
+access/privacy tests, tracked Drizzle history, local-only migration verification,
+and validated server configuration. Check the roadmap for Stage 4 review and
+human acceptance.
 The existing local and production Turso databases were adopted and migrated on
 2026-12-22; see README's migration workflow for the verified state. For any other
 existing, unadopted target, follow its target-specific backup/restore and baseline
-adoption procedure before the first migration. Comprehensive later-stage feature
-coverage, React Hook Form, vertical slices, and explicit internal API versioning
-must not be assumed to exist.
+adoption procedure before the first migration. React Hook Form/Zod and explicit
+v1 contracts are implemented only for the tournament pilot; comprehensive
+later-stage feature coverage and migration of other slices remain outstanding.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

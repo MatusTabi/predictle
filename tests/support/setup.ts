@@ -32,7 +32,7 @@ plugin({
 
         build.onLoad(
             {
-                filter: /\/(?:db\/(?:index|seed)|drizzle\.config|lib\/server\/config)\.ts$/,
+                filter: /\/(?:db\/(?:index|seed)|drizzle\.config|lib\/server\/config|src\/shared\/server\/(?:database|config))\.ts$/,
             },
             () => {
                 throw new Error(

@@ -35,7 +35,10 @@ and restore rehearsal were subsequently verified in authorized Stage 3 preparati
 remote inspection/recovery remain deferred. Evidence remains in the conversation.
 **Stages 1–3** are complete with human acceptance. Stage 3 was accepted on
 2026-12-21 after implementation verification and final Critic approval, under
-accepted ADR-008/009/010. Stages 4–10 are **Not started**.
+accepted ADR-008/009/010. Stage 4 is implemented and in review under approved
+BET-004 design and accepted ADR-011/012/013/014; completion still requires
+independent implementation approval and human acceptance. Stages 5–10 are
+**Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
@@ -43,7 +46,7 @@ accepted ADR-008/009/010. Stages 4–10 are **Not started**.
 | 1     | Bun tooling and a minimal test safety net                      | Complete    |
 | 2     | Critical server-side access and privacy rules                  | Complete    |
 | 3     | Reproducible migrations and validated configuration            | Complete    |
-| 4     | First complete vertical slice and versioned internal interface | Not started |
+| 4     | First complete vertical slice and versioned internal interface | In review   |
 | 5     | Tournament settings, open joining, and invite links            | Not started |
 | 6     | Manual match management and unambiguous time handling          | Not started |
 | 7     | Reliable prediction workflow                                   | Not started |
@@ -193,24 +196,27 @@ credentials. Stop for explicit approval before any destructive migration.
 ## Stage 4 — First vertical slice and internal interface v1
 
 **Depends on:** Stage 3. **Type:** structural refactoring.
+See [BET-004](bets/BET-004.md) and its
+[approved design](bets/BET-004-design.md). The implementation includes existing
+open/idempotent joining without creator enrollment, not Stage 5 policy changes.
 
 ### Scope
 
-- [ ] Use core tournament creation/list/detail behavior as the pilot slice under
+- [x] Use core tournament creation/list/detail behavior as the pilot slice under
       `src/features/tournaments/`, moving its UI, rules, persistence, and types.
       Keep its unit tests in `tests/unit/tournaments/` and update their imports
       alongside the source migration. Do not add invite behavior in the same change.
-- [ ] Define a small feature interface and explicitly version client-server
+- [x] Define a small feature interface and explicitly version client-server
       contracts and Server Actions as `v1`. Keep business rules and storage code
       independent of contract versions; do not create HTTP endpoints.
-- [ ] Separate client-safe contracts from server implementation. Replace direct
+- [x] Separate client-safe contracts from server implementation. Replace direct
       cross-feature internal imports with explicit feature interfaces.
-- [ ] Move routing/layout composition to `src/app` in a controlled change,
+- [x] Move routing/layout composition to `src/app` in a controlled change,
       preserving URLs and Auth.js/cron routes. Avoid simultaneous active root and
       `src` App Router trees. Update aliases and build configuration as necessary.
-- [ ] Introduce only the shared UI and server infrastructure needed by the pilot.
+- [x] Introduce only the shared UI and server infrastructure needed by the pilot.
       Keep remaining legacy code working through temporary, explicit bridges.
-- [ ] Convert the pilot's interactive forms to React Hook Form and Zod after
+- [x] Convert the pilot's interactive forms to React Hook Form and Zod after
       dependency approval; use this as the pattern for subsequent slices.
 
 **Complete when:** the pilot works through its versioned interface, routes and

@@ -5,11 +5,10 @@ import {
     tournamentParticipant,
     users,
 } from '../../db/schema';
-import { createTournamentRepository } from '../../backend/tournament/repository.factory';
+import { createTournamentFixture } from '@/features/tournaments/testing';
 import { createMatchRepository } from '../../backend/matches/repository.factory';
 import { createPredictionRepository } from '../../backend/predictions/repository.factory';
 import { createLeaderboardRepository } from '../../backend/leaderboard/repository.factory';
-import { createTournamentOperations } from '../../backend/tournament/operations';
 import { createMatchOperations } from '../../backend/matches/operations';
 import { createPredictionOperations } from '../../backend/predictions/operations';
 import { createTestDatabase } from './database';
@@ -84,16 +83,16 @@ export const createServerFixture = async () => {
         });
 
         const clock = createClock(new Date('2026-07-15T17:59:59.999Z'));
-        const tournamentRepository = createTournamentRepository(db);
         const matchRepository = createMatchRepository(db);
         const predictionRepository = createPredictionRepository(db);
         const leaderboardRepository = createLeaderboardRepository(db);
 
         const asUser = (userId: string | null) => {
             const context = { getUserId: async () => userId, now: clock.now };
-            const tournaments = createTournamentOperations({
-                ...context,
-                repository: tournamentRepository,
+            const tournaments = createTournamentFixture({
+                db,
+                userId,
+                now: clock.now,
             });
             const matchOperations = createMatchOperations({
                 ...context,
