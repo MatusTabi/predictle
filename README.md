@@ -182,6 +182,12 @@ COMMIT;
 
 The baseline hash/timestamp above are frozen and tested against the committed
 initial migration. Never calculate an arbitrary replacement to force adoption.
-The local original has a verified private backup but has **not** been adopted or
-migrated. Turso schema equality, backup/restore, and remote execution remain deferred
-until before its first real migration. No deployment is authorized by these steps.
+On 2026-12-22, the existing local and production Turso databases were adopted and
+migrated through `0001_prediction_created_at` after target-specific backup/restore,
+rehearsal, and human approval. Production reconciliation added the missing match
+tournament foreign key and unique participant/slug indexes and aligned the legacy
+prediction default before adoption. All existing values were preserved; integrity,
+schema equivalence, and migration ledgers were verified before writes resumed.
+Recovery backups are stored privately outside the repository. Other existing,
+unadopted targets still require the procedure above. Application deployment is a
+separate operation.
