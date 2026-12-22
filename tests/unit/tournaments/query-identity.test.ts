@@ -2,10 +2,15 @@ import { expect, test } from 'bun:test';
 import {
     getOwnedInitialData,
     tournamentsQueryKey,
-} from '@/backend/tournament/query-identity';
-import type { TournamentInitialData } from '@/backend/tournament/tournament.types';
+} from '@/features/tournaments/ui/query-identity';
+import type { TournamentInitialDataV1 as TournamentInitialData } from '@/features/tournaments/contracts/v1';
 
 test('personalized tournament cache keys isolate users and signed-out sessions', () => {
+    expect(tournamentsQueryKey('alice')).toEqual([
+        'tournaments',
+        'v1',
+        'alice',
+    ]);
     expect(tournamentsQueryKey('alice')).not.toEqual(
         tournamentsQueryKey('bob'),
     );

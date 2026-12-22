@@ -1,26 +1,8 @@
 import { dateSchema, timeSchema } from '../access/validation';
 
-const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Bratislava',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-});
+import { toBratislavaDateTime } from '@/shared/time';
 
-export const toBratislavaDateTime = (instant: Date) => {
-    const parts = Object.fromEntries(
-        formatter.formatToParts(instant).map((part) => [part.type, part.value]),
-    );
-
-    return {
-        date: `${parts.year}-${parts.month}-${parts.day}`,
-        time: `${parts.hour}:${parts.minute}:${parts.second}`,
-    };
-};
+export { toBratislavaDateTime } from '@/shared/time';
 
 /** Interim wall-clock policy; DST disambiguation/UTC storage belongs to Stage 6. */
 export const getMatchStartState = (

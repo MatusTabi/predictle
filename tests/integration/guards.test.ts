@@ -32,6 +32,8 @@ describe('test persistence guards', () => {
         '../../db/seed.ts',
         '../../drizzle.config.ts',
         '../../lib/server/config.ts',
+        '../../src/shared/server/database.ts',
+        '../../src/shared/server/config.ts',
     ])('blocks importing %s', async (specifier) => {
         await expect(import(specifier)).rejects.toThrow('Tests cannot import');
     });

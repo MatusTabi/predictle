@@ -1,7 +1,10 @@
 import 'server-only';
 
 import { auth } from '@/auth/auth';
-import { tournamentOperations } from '../tournament/service';
+import {
+    requireParticipant,
+    getTournamentBySlug,
+} from '@/features/tournaments/server';
 import { matchRepository } from './repository';
 import { createMatchOperations, disabledSportsDbSync } from './operations';
 
@@ -9,8 +12,8 @@ export const matchOperations = createMatchOperations({
     repository: matchRepository,
     getUserId: async () => (await auth())?.user?.id ?? null,
     now: () => new Date(),
-    requireParticipant: tournamentOperations.requireParticipant,
-    getTournamentBySlug: tournamentOperations.getTournamentBySlug,
+    requireParticipant,
+    getTournamentBySlug,
 });
 
 export const syncMatchesFromSportsDb = disabledSportsDbSync;

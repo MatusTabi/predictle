@@ -165,6 +165,7 @@ describe('production server boundary operations through isolated persistence', (
             'players',
             'slug',
             'startDate',
+            'startStatus',
             'title',
         ]);
         expect(available).toHaveLength(2);
@@ -173,11 +174,11 @@ describe('production server boundary operations through isolated persistence', (
     });
 
     test('create requires sign-in, validates input, and does not auto-enroll the creator', async () => {
-        const data = form({
+        const data = {
             name: 'New Cup',
             category: 'football',
             startDate: '2026-07-16T20:00',
-        });
+        };
         const before = await fixture.snapshot();
 
         await expect(
@@ -201,11 +202,11 @@ describe('production server boundary operations through isolated persistence', (
         'duplicate maximum-length names produce usable bounded slugs %#',
         async (name) => {
             const viewer = fixture.asUser('alice');
-            const data = form({
+            const data = {
                 name,
                 category: 'football',
                 startDate: '2026-07-16T20:00',
-            });
+            };
             const first = await viewer.tournaments.createTournament(data);
             const second = await viewer.tournaments.createTournament(data);
 
@@ -328,13 +329,11 @@ describe('runtime input validation leaves persistence unchanged', () => {
             viewer.matches.addTournamentMatch('fixture-cup', {}),
         ).rejects.toThrow('Invalid input');
         await expect(
-            viewer.tournaments.createTournament(
-                form({
-                    name: 'Cup',
-                    category: 'football',
-                    startDate: 'invalid',
-                }),
-            ),
+            viewer.tournaments.createTournament({
+                name: 'Cup',
+                category: 'football',
+                startDate: 'invalid',
+            }),
         ).rejects.toThrow('Invalid input');
         await expect(viewer.tournaments.createTournament({})).rejects.toThrow(
             'Invalid input',

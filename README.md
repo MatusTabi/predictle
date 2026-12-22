@@ -93,13 +93,67 @@ Memory database configuration is allowed only during Next's production-build pha
 not production runtime. Deployed runtime needs a secure `libsql:`/HTTPS URL and a
 token. Arbitrary local files are rejected for production verification builds.
 
+## Tournament pilot and compatibility boundaries
+
+Stage 4 moves the entire App Router to `src/app` and tournament creation, listing,
+detail, and existing joining (including their UI) to `src/features/tournaments`.
+Other workflows remain legacy; routing composes them without changing their URLs.
+See [BET-004](docs/bets/BET-004.md) and its
+[approved design](docs/bets/BET-004-design.md) for the scope.
+
+The tournament feature has deliberately separate public surfaces:
+
+- `contracts/v1` exports client-safe schemas/types; `actions/v1` exports the
+  versioned Server Actions. Results distinguish safe failures from successful data.
+- `server.ts` is server-only and exposes v1 page reads plus participation/metadata
+  integration helpers. Sessions are resolved at this boundary, never from input IDs.
+- `ui.ts` is a server-only presentation entry for thin route composition. The
+  creation form uses React Hook Form/Zod; successful submission refreshes the
+  viewer-scoped list and navigates to detail. Failed submissions retain values.
+- `schema.ts` exposes connection-free tournament/membership tables and types.
+  `testing.ts` is a test-only fixture seam for real guarded in-memory persistence.
+
+Only feature-owned unit tests may import tournament internals. Integration tests
+verify outside consumers use the public surfaces, follow aliases/reexports, and
+reject transitive client-to-server imports. Static UI markup and submission-workflow
+tests supplement server/persistence checks; they are not browser interaction tests.
+Query keys include `v1` and viewer identity; provider session isolation is retained.
+
+Existing open/idempotent joining is unchanged, and creators must join separately.
+Invites/settings remain Stage 5. Tournament dates display in `Europe/Bratislava`:
+local text remains local wall-clock text, date-only values mean local midnight,
+and explicit offsets are honored. Invalid text has an unavailable state. This
+presentation policy does not convert stored values or resolve naive DST times.
+Upcoming/Started labels are read-time snapshots, not live-match guarantees.
+
+Temporary compatibility bridges retain one canonical implementation:
+
+| Legacy surface                                   | Canonical owner                      | Remaining consumers / removal point                                                                     |
+| ------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `db/schema/tournament*.ts`                       | `src/features/tournaments/schema.ts` | Legacy match/scoring/membership queries and shared schema aggregation; replace as their owners migrate. |
+| `db/index.ts`, `db/database.types.ts`            | `src/shared/server/database*`        | Legacy backend and Auth.js; keep live imports server-only.                                              |
+| `lib/server/*`                                   | `src/shared/server/config*`          | Legacy auth/cron and Drizzle CLI; pure parsing remains connection-free.                                 |
+| `backend/access/validation.ts`                   | `src/shared/validation.ts`           | Unmigrated backend rules; migrate imports with each slice.                                              |
+| `components/ui/button.tsx`, `lib/utils.ts`       | `src/shared/ui/`                     | Legacy UI; migrate consumers incrementally.                                                             |
+| `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Legacy match/prediction time presentation; match deadline behavior is unchanged.                        |
+
+Remove these facades only after migrating callers and checking import/call graphs
+in Stage 10. The obsolete unversioned tournament actions are removed; new callers
+must use v1. `@/features/*` and `@/shared/*` point into `src`; `@/*` retains its root
+meaning for legacy consumers. The complete root `app` tree is no longer active.
+
+If an existing checkout has stale Next-generated types pointing at `app/`, preserve
+or clear only generated `.next/types` and `.next/dev/types`, then regenerate them
+through the normal Next tooling with deliberately selected safe configuration.
+A clean checkout and the isolated production build do not have this stale cache.
+
 ## Migration workflow
 
 SQL migrations, journal, and snapshots live in `drizzle/` and are versioned together.
 Use the existing Drizzle CLI, not schema push or a custom runner:
 
 ```bash
-# After changing db/schema/, generate and review the SQL and metadata.
+# After changing canonical schemas, generate and review the SQL and metadata.
 bun run db:generate --name=describe_the_change
 bun run db:check
 bun run test:migrations
