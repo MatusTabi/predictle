@@ -4,19 +4,13 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import {
-    addTournamentMatchV1,
-    endTournamentMatchV1,
-} from '@/backend/matches/actions/v1';
-import {
-    addTournamentMatchV1Schema,
-    endTournamentMatchV1Schema,
-} from '@/backend/matches/contracts/v1';
+import { createTournamentMatchV2, endTournamentMatchV2 } from '../actions/v2';
+import { createMatchV2Schema, endMatchV2Schema } from '../contracts/v2';
 import type {
-    AddMatchV1Input,
-    EndMatchV1Input,
-    MatchResultV1,
-} from '@/backend/matches/contracts/v1';
+    CreateMatchV2Input,
+    EndMatchV2Input,
+    MatchMutationV2,
+} from '../contracts/v2';
 import { Button } from '@/shared/ui/button';
 import { useToast } from '@/shared/ui/toast';
 import type {
@@ -28,13 +22,13 @@ const inputClassName =
     'h-12 w-full rounded-lg border border-inverse-on-surface bg-surface px-4 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export const AddMatchForm = ({ tournamentSlug }: AddMatchFormProps) => {
-    const form = useForm<AddMatchV1Input>({
-        resolver: zodResolver(addTournamentMatchV1Schema),
+    const form = useForm<CreateMatchV2Input>({
+        resolver: zodResolver(createMatchV2Schema),
         defaultValues: {
             slug: tournamentSlug,
             homeTeam: '',
             awayTeam: '',
-            startsAt: '',
+            startsAtLocal: '',
         },
     });
 
@@ -43,10 +37,10 @@ export const AddMatchForm = ({ tournamentSlug }: AddMatchFormProps) => {
     const router = useRouter();
 
     const submit = form.handleSubmit(async (input) => {
-        let result: MatchResultV1;
+        let result: MatchMutationV2;
 
         try {
-            result = await addTournamentMatchV1(input);
+            result = await createTournamentMatchV2(input);
         } catch {
             notify({
                 title: 'Unable to confirm the new match. Refresh before retrying.',
@@ -57,7 +51,11 @@ export const AddMatchForm = ({ tournamentSlug }: AddMatchFormProps) => {
         }
 
         if (!result.ok) {
-            for (const field of ['homeTeam', 'awayTeam', 'startsAt'] as const) {
+            for (const field of [
+                'homeTeam',
+                'awayTeam',
+                'startsAtLocal',
+            ] as const) {
                 const message = result.fieldErrors?.[field];
 
                 if (message) {
@@ -89,49 +87,59 @@ export const AddMatchForm = ({ tournamentSlug }: AddMatchFormProps) => {
             className="flex w-full flex-col gap-5 rounded-lg border border-inverse-on-surface p-5 sm:p-8 lg:w-1/2"
         >
             <input type="hidden" {...form.register('slug')} />
-            {(['homeTeam', 'awayTeam', 'startsAt'] as const).map((field) => {
-                const label =
-                    field === 'homeTeam'
-                        ? 'Home team'
-                        : field === 'awayTeam'
-                          ? 'Away team'
-                          : 'Start date and time (Europe/Bratislava)';
+            {(['homeTeam', 'awayTeam', 'startsAtLocal'] as const).map(
+                (field) => {
+                    const label =
+                        field === 'homeTeam'
+                            ? 'Home team'
+                            : field === 'awayTeam'
+                              ? 'Away team'
+                              : 'Start date and time (Europe/Bratislava)';
 
-                return (
-                    <div
-                        key={field}
-                        className="flex flex-col gap-2 font-medium"
-                    >
-                        <label htmlFor={`add-match-${field}`}>{label}</label>
-                        <input
-                            {...form.register(field)}
-                            id={`add-match-${field}`}
-                            required
-                            type={
-                                field === 'startsAt' ? 'datetime-local' : 'text'
-                            }
-                            maxLength={field === 'startsAt' ? undefined : 100}
-                            readOnly={form.formState.isSubmitting}
-                            aria-invalid={Boolean(form.formState.errors[field])}
-                            aria-describedby={
-                                form.formState.errors[field]
-                                    ? `add-match-${field}-error`
-                                    : undefined
-                            }
-                            className={inputClassName}
-                        />
-                        {form.formState.errors[field] && (
-                            <p
-                                id={`add-match-${field}-error`}
-                                role="alert"
-                                className="text-sm"
-                            >
-                                {form.formState.errors[field]?.message}
-                            </p>
-                        )}
-                    </div>
-                );
-            })}
+                    return (
+                        <div
+                            key={field}
+                            className="flex flex-col gap-2 font-medium"
+                        >
+                            <label htmlFor={`add-match-${field}`}>
+                                {label}
+                            </label>
+                            <input
+                                {...form.register(field)}
+                                id={`add-match-${field}`}
+                                required
+                                type={
+                                    field === 'startsAtLocal'
+                                        ? 'datetime-local'
+                                        : 'text'
+                                }
+                                maxLength={
+                                    field === 'startsAtLocal' ? undefined : 100
+                                }
+                                readOnly={form.formState.isSubmitting}
+                                aria-invalid={Boolean(
+                                    form.formState.errors[field],
+                                )}
+                                aria-describedby={
+                                    form.formState.errors[field]
+                                        ? `add-match-${field}-error`
+                                        : undefined
+                                }
+                                className={inputClassName}
+                            />
+                            {form.formState.errors[field] && (
+                                <p
+                                    id={`add-match-${field}-error`}
+                                    role="alert"
+                                    className="text-sm"
+                                >
+                                    {form.formState.errors[field]?.message}
+                                </p>
+                            )}
+                        </div>
+                    );
+                },
+            )}
             <Button
                 type="submit"
                 disabled={form.formState.isSubmitting}
@@ -147,8 +155,8 @@ export const MatchResultForm = ({
     tournamentSlug,
     match,
 }: MatchResultFormProps) => {
-    const form = useForm<EndMatchV1Input>({
-        resolver: zodResolver(endTournamentMatchV1Schema, undefined, {
+    const form = useForm<EndMatchV2Input>({
+        resolver: zodResolver(endMatchV2Schema, undefined, {
             raw: true,
         }),
         defaultValues: {
@@ -170,10 +178,10 @@ export const MatchResultForm = ({
             return;
         }
 
-        let result: MatchResultV1;
+        let result: MatchMutationV2;
 
         try {
-            result = await endTournamentMatchV1(input);
+            result = await endTournamentMatchV2(input);
         } catch {
             notify({
                 title: 'Unable to confirm the result. Refresh before retrying.',

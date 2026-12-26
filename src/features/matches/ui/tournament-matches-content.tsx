@@ -1,35 +1,20 @@
 'use client';
 
-import type { TournamentTableRow } from '@/backend/leaderboard/types';
-import type { TournamentMatchesByDayDTO } from '@/backend/matches/types';
-import DateNavigator from '@/components/filter/date-navigator';
+import { CalendarNavigator } from '@/shared/ui/calendar-navigator';
+import type { TournamentMatchesContentProps } from './match-management.types';
 import { useRouter } from 'next/navigation';
 import { startTransition } from 'react';
-
-type TournamentMatchesContentProps = {
-    tournamentSlug: string;
-    selectedDate: string;
-    days: TournamentMatchesByDayDTO[];
-    participants: TournamentTableRow[];
-};
 
 const dateFormatter = new Intl.DateTimeFormat('en', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
+    timeZone: 'UTC',
 });
 
 const formatDate = (date: string) => {
-    return dateFormatter.format(new Date(`${date}T00:00:00`));
-};
-
-const toDateParam = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
+    return dateFormatter.format(new Date(`${date}T00:00:00Z`));
 };
 
 const TournamentMatchesContent = ({
@@ -43,12 +28,12 @@ const TournamentMatchesContent = ({
     if (days.length === 0) {
         return (
             <div className="flex flex-col gap-4">
-                <DateNavigator
-                    value={new Date(`${selectedDate}T00:00:00`)}
+                <CalendarNavigator
+                    value={selectedDate}
                     onChange={(date) => {
                         startTransition(() => {
                             router.push(
-                                `/tournament/${tournamentSlug}/matches?date=${toDateParam(date)}`,
+                                `/tournament/${tournamentSlug}/matches?date=${date}`,
                             );
                         });
                     }}
@@ -62,12 +47,12 @@ const TournamentMatchesContent = ({
 
     return (
         <div className="flex flex-col gap-6">
-            <DateNavigator
-                value={new Date(`${selectedDate}T00:00:00`)}
+            <CalendarNavigator
+                value={selectedDate}
                 onChange={(date) => {
                     startTransition(() => {
                         router.push(
-                            `/tournament/${tournamentSlug}/matches?date=${toDateParam(date)}`,
+                            `/tournament/${tournamentSlug}/matches?date=${date}`,
                         );
                     });
                 }}

@@ -31,9 +31,9 @@ const MatchCard = ({ match }: MatchCardProps) => {
     const { mutate, isPending } = useSubmitPredictionMutation();
 
     const hasStarted = currentMatch.hasStarted;
-    const isLive = currentMatch.isLive;
-    const shouldShowFinishedTag =
-        currentMatch.hasEnded || (hasStarted && !isLive);
+    const startUnavailable = !currentMatch.date || !currentMatch.startTime;
+    const isLive = hasStarted && !currentMatch.hasEnded && !startUnavailable;
+    const shouldShowFinishedTag = currentMatch.hasEnded;
     const predictionsClosed = hasStarted || currentMatch.hasEnded;
     const canEdit =
         currentMatch.predicted && !hasStarted && !currentMatch.hasEnded;
@@ -88,7 +88,11 @@ const MatchCard = ({ match }: MatchCardProps) => {
     return (
         <div className="bg-primary-container border-inverse-on-surface border rounded-lg px-4 pt-12 pb-4 flex flex-col flex-1 relative">
             <div className="absolute top-0 right-0 flex items-center">
-                {isLive ? (
+                {startUnavailable ? (
+                    <span className="rounded-bl-lg rounded-tr-lg bg-secondary px-3 py-2 text-xs text-on-secondary">
+                        Start unavailable
+                    </span>
+                ) : isLive ? (
                     <>
                         <LiveMatchTag
                             className={

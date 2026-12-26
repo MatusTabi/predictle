@@ -7,10 +7,62 @@ import {
 
 const root = resolve(import.meta.dir, '../..');
 
-test('application and cross-feature tests use only supported tournament surfaces', async () => {
+test('application and cross-feature tests use only supported tournament and match surfaces', async () => {
     expect(
         inspectFeatureBoundaries(await collectProjectSources(root), root),
     ).toEqual([]);
+});
+
+test('match internals, production fixtures and transitive maintenance imports are rejected', async () => {
+    const sources = await collectProjectSources(root);
+
+    sources.set(
+        resolve(root, 'backend/match-negative.ts'),
+        `
+        export { createMatchRepository } from '@/features/matches/repository';
+        import { createMatchFixture } from '@/features/matches/testing';
+    `,
+    );
+    sources.set(
+        resolve(root, 'src/features/matches/ui/negative-client.ts'),
+        `'use client'; export * from '../maintenance';`,
+    );
+    const failures = inspectFeatureBoundaries(sources, root);
+
+    expect(
+        failures.filter((failure) => failure.includes('match-negative.ts')),
+    ).toHaveLength(2);
+    expect(
+        failures.some(
+            (failure) =>
+                failure.includes('negative-client.ts') &&
+                failure.includes('maintenance.ts'),
+        ),
+    ).toBe(true);
+});
+
+test('active match management and reads use v2 and no provider imports', async () => {
+    const sources = await collectProjectSources(root);
+
+    for (const [path, text] of sources) {
+        if (
+            path.startsWith(resolve(root, 'src/features/matches/ui') + '/') ||
+            path.startsWith(
+                resolve(root, 'src/app/(content)/tournament/[slug]/matches') +
+                    '/',
+            )
+        ) {
+            expect(text).not.toMatch(
+                /backend\/matches|contracts\/v1|actions\/v1/,
+            );
+        }
+
+        if (!path.includes('/tests/')) {
+            expect(text).not.toMatch(
+                /SPORTSDB_(?:API_KEY|BASE_URL)|sportsDbFetch|syncMatchesFromSportsDb|sportdb\.client/,
+            );
+        }
+    }
 });
 
 test('private aliases, relative reexports, and production use of the fixture seam are rejected', async () => {

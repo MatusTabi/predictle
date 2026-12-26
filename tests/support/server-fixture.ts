@@ -7,10 +7,9 @@ import {
     users,
 } from '../../db/schema';
 import { createTournamentFixture } from '@/features/tournaments/testing';
-import { createMatchRepository } from '../../backend/matches/repository.factory';
+import { createMatchFixture } from '@/features/matches/testing';
 import { createPredictionRepository } from '../../backend/predictions/repository.factory';
 import { createLeaderboardRepository } from '../../backend/leaderboard/repository.factory';
-import { createMatchOperations } from '../../backend/matches/operations';
 import { createPredictionOperations } from '../../backend/predictions/operations';
 import { createTestDatabase } from './database';
 import { seedFixture } from './fixtures';
@@ -33,6 +32,7 @@ export const createServerFixture = async () => {
         const { db } = fixture;
 
         await seedFixture(db);
+        await db.update(matches).set({ homeScore: null, awayScore: null });
         await db.insert(users).values({
             id: 'outsider',
             name: 'Hidden Outsider',
@@ -60,6 +60,7 @@ export const createServerFixture = async () => {
                 awayTeam: 'Other Away',
                 date: '2026-07-15',
                 time: '20:00:00',
+                startsAt: Date.parse('2026-07-15T18:00:00Z'),
                 homeScore: null,
                 awayScore: null,
             },
@@ -71,6 +72,7 @@ export const createServerFixture = async () => {
                 awayTeam: 'Orphan Away',
                 date: '2026-07-15',
                 time: '20:00:00',
+                startsAt: Date.parse('2026-07-15T18:00:00Z'),
                 homeScore: null,
                 awayScore: null,
             },
@@ -88,7 +90,6 @@ export const createServerFixture = async () => {
 
         const generateToken = () =>
             (++tokenSequence).toString(16).padStart(64, '0');
-        const matchRepository = createMatchRepository(db);
         const predictionRepository = createPredictionRepository(db);
         const leaderboardRepository = createLeaderboardRepository(db);
 
@@ -100,15 +101,15 @@ export const createServerFixture = async () => {
                 now: clock.now,
                 generateToken,
             });
-            const matchOperations = createMatchOperations({
+            const matchOperations = createMatchFixture({
                 ...context,
-                repository: matchRepository,
+                db,
                 requireParticipant: tournaments.requireParticipant,
                 getTournamentBySlug: tournaments.getTournamentBySlug,
             });
             const predictionOperations = createPredictionOperations({
                 repository: predictionRepository,
-                getMatch: matchRepository.getById,
+                getMatch: matchOperations.getPredictionMatch,
                 requireParticipant: tournaments.requireParticipant,
                 incrementCount:
                     leaderboardRepository.incrementParticipantTotalPredictions,

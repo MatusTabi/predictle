@@ -181,12 +181,11 @@ never includes invitation tokens/URLs or prediction values. Committed writes wit
 observed refresh failures produce a warning, not a failed-write retry prompt;
 unknown transport outcomes require refreshing before retrying.
 
-The legacy match and prediction owners expose narrow v1 feedback contracts/actions
-for active UI callers, without moving those slices or changing business rules.
-Match creation/result forms use React Hook Form/Zod. Old redirecting match actions
-and the old prediction action retain their compatibility contracts. New UI/browser
-tests were explicitly waived for this increment; existing probes remain, while
-server-adapter tests cover guarded writes and post-commit failures with disposable data.
+BET-006 initially introduced narrow v1 match/prediction feedback adapters and
+React Hook Form/Zod match forms without migrating those slices. Stage 6 now moves
+active match management to v2 below; old redirecting/feedback match actions and the
+prediction action remain guarded compatibility contracts. BET-006's new-UI-test
+waiver applies only to that increment, not Stage 6's new static markup checks.
 
 Temporary compatibility bridges retain one canonical implementation:
 
@@ -196,8 +195,10 @@ Temporary compatibility bridges retain one canonical implementation:
 | `db/index.ts`, `db/database.types.ts`            | `src/shared/server/database*`        | Legacy backend and Auth.js; keep live imports server-only.                                              |
 | `lib/server/*`                                   | `src/shared/server/config*`          | Legacy auth/cron and Drizzle CLI; pure parsing remains connection-free.                                 |
 | `backend/access/validation.ts`                   | `src/shared/validation.ts`           | Unmigrated backend rules; migrate imports with each slice.                                              |
+| `db/schema/match.ts`                             | `src/features/matches/schema.ts`     | Legacy prediction/scoring and schema aggregation; preserves one table instance.                         |
+| `backend/matches/service.ts`, contracts/types    | `src/features/matches/`              | V1 prediction/read/feedback compatibility; UTC and result rules are not duplicated.                     |
 | `components/ui/button.tsx`, `lib/utils.ts`       | `src/shared/ui/`                     | Legacy UI; migrate consumers incrementally.                                                             |
-| `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Legacy match/prediction time presentation; match deadline behavior is unchanged.                        |
+| `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Formatting-only legacy facade; deadline policy is now `features/matches/policy`.                        |
 
 Remove these facades only after migrating callers and checking import/call graphs
 in Stage 10. The obsolete unversioned tournament actions are removed; new callers
@@ -209,15 +210,94 @@ or clear only generated `.next/types` and `.next/dev/types`, then regenerate the
 through the normal Next tooling with deliberately selected safe configuration.
 A clean checkout and the isolated production build do not have this stale cache.
 
+## Match feature boundaries and time
+
+[BET-007](docs/bets/BET-007.md) and its [approved design](docs/bets/BET-007-design.md)
+implement Stage 6 under ADR-022–026. The matches slice owns schema, rules,
+persistence, management forms and the match-list presentation. Its public surfaces
+are client-safe `contracts/v2`, `actions/v2`, server-only `server.ts`, pure
+`policy.ts`, connection-free `schema.ts`, `ui.ts`, test-only `testing.ts`, and the
+explicitly libSQL-client-injected operational `maintenance.ts`. Outside consumers must
+not import private repositories/rules; client graphs cannot reach maintenance or
+server implementations. Legacy prediction/auth schema bridges are bounded inputs
+to match queries until their owners migrate. No internal HTTP API is introduced.
+
+New creation accepts a labeled Europe/Bratislava local date/time and stores an
+integer UTC epoch-millisecond `starts_at`. Nonexistent or ambiguous inputs are
+rejected rather than shifted or guessed; no DST selection controls are added.
+V2 reads expose ISO UTC plus Bratislava display fields, not external provider IDs.
+All active filtering, locking and disclosure use canonical instants; the legacy
+date/time fields are preserved source/projection values, not fallback authority.
+At exact kickoff predictions lock and others' predictions become visible only to
+authorized participants. Invalid/unbackfilled starts lock writes and hide other
+predictions; v2 schedules report unavailable rather than a misleading empty state.
+The legacy prediction card remains in its owner pending Stage 7 and displays
+Started, never a provider-confirmed LIVE or an automatically inferred final result.
+
+Every participant can enter both nonnegative integer final scores exactly from
+four elapsed hours after kickoff. The conditional server write accepts the first
+result only; repeated/concurrent requests cannot overwrite it. Two null scores
+mean unrecorded; a recorded 0:0 is closed and eligible for the existing scorer.
+Time alone never closes a match. Result correction and rescheduling are excluded.
+The existing scoring query/awards/triggers remain in their owner; only a small
+query seam verifies eligibility. Prediction/scoring slice migrations remain later.
+
+SportsDB client, response schemas, persistence adapter and sync exports are
+removed. Historical matches/external IDs survive; new manual matches leave the
+optional external ID null, without manufacturing provider identifiers. Provider
+code/configuration is not required and no replacement integration is introduced.
+
 ## Migration workflow
 
 Stage 5 adds `0002_tournament_invitations`. Its generated tournament rebuild was
 replaced, before first application, with the reviewed additive column/check under
 [ADR-018](docs/adr/ADR-018.md). It does not drop existing tables, disable foreign
 keys, or replace existing indexes. Migration tests cover fresh installation and
-legacy/0001 upgrades; the protected local/production databases are still at the
-previous verified state until separately authorized migration. Do not apply 0002
-merely because its code and isolated tests exist.
+legacy/0001 upgrades. Authorized read-only preparation on 2026-12-26 found the local
+ledger already through 0002. Production's current state was not checked because
+Turso CLI requires login; its last verified adoption state is documented below.
+Neither target received Stage 6 writes. Do not infer target state or permission
+to apply migrations from the checked-in code or isolated tests.
+
+Stage 6 adds `0003_match_start_instants`, reviewed before first application under
+[ADR-024](docs/adr/ADR-024.md). It uses additive/libSQL ALTER operations, not a
+referenced-table rebuild, FK disable, index replacement or data deletion. It adds
+nullable canonical starts, removes zero score defaults, relaxes external-ID
+nullability and checks paired nonnegative integer results/valid instants. Invalid
+legacy score pairs abort the migration rather than being coerced. Preserve and
+review uncertain historical default results; do not silently reclassify 0:0.
+
+**Do not run the new runtime on a target after schema migration alone.** All
+matches require an explicit successful data backfill before that target is served:
+
+1. Pause writes, take fresh target-specific backups, verify restoration and reconcile
+   schema/ledger, timestamp provenance and result states. The human confirmed legacy
+   match times are Bratislava, but unsupported rows still require reconciliation.
+2. On a disposable restored copy, use the standard Drizzle migration command, then
+   the `createMatchStartBackfill(explicitClient)` factory from
+   `src/features/matches/maintenance.ts`. Its `preview()` returns the full source/
+   conversion plan; review it privately before calling `apply(plan)`.
+3. Apply runs one libSQL write batch with pre-commit SQL assertions, preserving
+   match source fields/scores and predictions. Stale/conflicting/incomplete plans,
+   unsupported times or assertion/write faults fail without a partial backfill.
+   Already matching starts are idempotent. Verify complete coverage, exact converted
+   instants/Bratislava round trips, row relationships, foreign keys and integrity.
+4. Present rehearsal/recovery evidence and obtain separate approval before doing
+   the same selected operation on the original. Unsupported remote batch/PRAGMA
+   behavior must stop the operation, never weaken validation. Resume serving only
+   after successful complete validation; retain backups and legacy columns.
+
+A transport failure can leave an unknown outcome even when the server committed.
+Inspect the target and preview again before retrying; do not assume that an error
+means no data changed. SQL assertion/write failures are verified to roll back the
+whole batch in the isolated local tests; that is not a network-delivery guarantee.
+
+The maintenance factory does not discover credentials, open a default target,
+modify a ledger or run from application startup/reads/actions. There is deliberately
+no automatic backfill CLI or replacement migration runner. Synthetic local-only
+tests cover fresh and legacy/current upgrades, constraint behavior, idempotency,
+stale plans, DST rejection and rollback after late writes/collateral trigger faults.
+Live remote behavior, real-target rehearsal/backfill and deployment remain separate.
 
 Invitation verification includes guarded SQL write ordering, exact expiry,
 reset/retired-revoke rejection, membership/stat preservation, action/session boundaries,

@@ -1,16 +1,17 @@
-import { getTournamentMatchesWithPredictions } from '@/backend/matches/service';
+import { getTournamentMatchesWithPredictionsV2 } from '@/features/matches/server';
 import {
     getTournamentBySlugV2 as getTournamentBySlug,
     getTournamentParticipantsV2 as getTournamentParticipants,
     canAccessTournament,
 } from '@/features/tournaments/server';
-import TournamentMatchesContent from '@/components/tournament/tournament-matches-content';
+import { TournamentMatchesContent } from '@/features/matches/ui';
 import { Button } from '@/components/ui/button';
 import { Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TournamentAccessNotice } from '@/features/tournaments/ui';
-import { toBratislavaDateTime } from '@/backend/matches/start-time';
+import { toBratislavaDateTime } from '@/shared/time';
+import { dateSchema } from '@/shared/validation';
 
 type TournamentMatchesPageProps = {
     params: Promise<{ slug: string }>;
@@ -42,8 +43,13 @@ const TournamentMatchesPage = async ({
     }
 
     const selectedDate = date ?? today();
+
+    if (!dateSchema.safeParse(selectedDate).success) {
+        notFound();
+    }
+
     const [days, participants] = await Promise.all([
-        getTournamentMatchesWithPredictions(tournament.id, selectedDate),
+        getTournamentMatchesWithPredictionsV2(tournament.id, selectedDate),
         getTournamentParticipants(tournament.id),
     ]);
 

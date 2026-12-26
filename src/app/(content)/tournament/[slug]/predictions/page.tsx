@@ -1,9 +1,10 @@
-import { getTournamentMatchesByDate } from '@/backend/matches/service';
+import { getMatchesForPredictionDayV1 as getTournamentMatchesByDate } from '@/features/matches/server';
 import {
     canAccessTournament,
     getTournamentBySlugV2 as getTournamentBySlug,
 } from '@/features/tournaments/server';
-import { toBratislavaDateTime } from '@/backend/matches/start-time';
+import { toBratislavaDateTime } from '@/shared/time';
+import { dateSchema } from '@/shared/validation';
 import { TournamentAccessNotice } from '@/features/tournaments/ui';
 import GlobalLeaders from '@/components/card/global-leaders';
 import MyPredictions from '@/components/card/my-predictions';
@@ -40,6 +41,10 @@ const TournamentPredictionsPage = async ({
     }
 
     const selectedDate = date ?? today();
+
+    if (!dateSchema.safeParse(selectedDate).success) {
+        notFound();
+    }
     const matches = await getTournamentMatchesByDate(
         tournament.id,
         selectedDate,
