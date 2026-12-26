@@ -1,10 +1,7 @@
-import { z } from 'zod';
 import {
     dateSchema,
     formDataSchema,
-    formScoreSchema,
     identifierSchema,
-    localDateTimeSchema,
     parseInput,
     withSafePersistenceErrors,
 } from '../access/validation';
@@ -15,18 +12,7 @@ import type {
     TournamentMatchesByDayDTO,
     TournamentMatchWithPredictionsDTO,
 } from './types';
-
-const addSchema = z.object({
-    homeTeam: z.string().trim().min(1).max(100),
-    awayTeam: z.string().trim().min(1).max(100),
-    startsAt: localDateTimeSchema,
-});
-
-const resultSchema = z.object({
-    matchId: identifierSchema,
-    homeScore: formScoreSchema,
-    awayScore: formScoreSchema,
-});
+import { addMatchInputSchema, matchResultInputSchema } from './validation';
 
 export const disabledSportsDbSync = async () => {
     throw new Error(
@@ -190,7 +176,7 @@ export const createMatchOperations = ({
         addTournamentMatch: async (slug: string, payload: unknown) => {
             const tournament = await resolveTournament(slug);
             const formData = parseInput(formDataSchema, payload);
-            const input = parseInput(addSchema, {
+            const input = parseInput(addMatchInputSchema, {
                 homeTeam: formData.get('homeTeam'),
                 awayTeam: formData.get('awayTeam'),
                 startsAt: formData.get('startsAt'),
@@ -213,7 +199,7 @@ export const createMatchOperations = ({
         endTournamentMatch: async (slug: string, payload: unknown) => {
             const tournament = await resolveTournament(slug);
             const formData = parseInput(formDataSchema, payload);
-            const input = parseInput(resultSchema, {
+            const input = parseInput(matchResultInputSchema, {
                 matchId: formData.get('matchId'),
                 homeScore: formData.get('homeScore'),
                 awayScore: formData.get('awayScore'),

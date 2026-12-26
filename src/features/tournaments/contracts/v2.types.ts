@@ -50,7 +50,9 @@ export type TournamentFailureV2 = {
     fieldErrors?: Partial<Record<keyof CreateTournamentV2Input, string>>;
 };
 
-export type TournamentResultV2<T> = { ok: true; data: T } | TournamentFailureV2;
+export type TournamentResultV2<T> =
+    | { ok: true; data: T; refreshWarning?: true }
+    | TournamentFailureV2;
 
 export type TournamentParticipantV2 = {
     id: string;

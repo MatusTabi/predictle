@@ -5,6 +5,9 @@ import { parseCronSecret } from '../../lib/server/configuration';
 // Run only in a child test process: module mocks must not affect other suites.
 let fixture: Awaited<ReturnType<typeof createServerFixture>>;
 let viewerId: string | null = 'alice';
+let revalidationFails = false;
+let matchReadFails = false;
+let runtimeUnavailable = false;
 const invalidations: string[] = [];
 const score = mock(async () => ({
     finishedPredictions: 0,
@@ -30,6 +33,10 @@ mock.module('../../lib/server/config', () => ({
 mock.module('next/cache', () => ({
     revalidatePath: (path: string) => {
         invalidations.push(path);
+
+        if (revalidationFails) {
+            throw new Error('synthetic-private-cache-error');
+        }
     },
 }));
 
@@ -44,7 +51,13 @@ mock.module('next/navigation', () => ({
 mock.module('server-only', () => ({}));
 
 mock.module('../../src/shared/server/database', () => ({
-    getDatabase: () => fixture.db,
+    getDatabase: () => {
+        if (runtimeUnavailable) {
+            throw new Error('synthetic-private-runtime-error');
+        }
+
+        return fixture.db;
+    },
 }));
 
 mock.module('../../backend/matches/service', () => ({
@@ -52,8 +65,13 @@ mock.module('../../backend/matches/service', () => ({
         fixture.asUser(viewerId).matches.addTournamentMatch(slug, input),
     endTournamentMatch: (slug: string, input: unknown) =>
         fixture.asUser(viewerId).matches.endTournamentMatch(slug, input),
-    getMatchById: (id: string) =>
-        fixture.asUser(viewerId).matches.getMatchById(id),
+    getMatchById: (id: string) => {
+        if (matchReadFails) {
+            throw new Error('synthetic-private-read-error');
+        }
+
+        return fixture.asUser(viewerId).matches.getMatchById(id);
+    },
 }));
 
 mock.module('../../backend/predictions/service', () => ({
@@ -66,17 +84,24 @@ mock.module('../../backend/scoring/service', () => ({
 }));
 
 const matchActions = await import('../../backend/matches/action');
+const matchFeedback = await import('../../backend/matches/actions/v1');
 const tournamentActions =
     await import('../../src/features/tournaments/actions/v1');
 const tournamentV2Actions =
     await import('../../src/features/tournaments/actions/v2');
+const tournamentV3Actions =
+    await import('../../src/features/tournaments/actions/v3');
 const tournamentServer = await import('../../src/features/tournaments/server');
 const predictionActions = await import('../../backend/predictions/action');
+const predictionFeedback = await import('../../backend/predictions/actions/v1');
 const cron = await import('../../src/app/api/cron/score/route');
 
 beforeEach(async () => {
     fixture = await createServerFixture();
     viewerId = 'alice';
+    revalidationFails = false;
+    matchReadFails = false;
+    runtimeUnavailable = false;
     invalidations.length = 0;
     score.mockClear();
     signIn.mockClear();
@@ -306,7 +331,6 @@ test('v2 exported mutations reject signed-out sessions and v1 creation is retire
             joiningMode: 'invite-only',
         }),
         await tournamentV2Actions.createInvitationV2({ tournamentId: 'cup' }),
-        await tournamentV2Actions.revokeInvitationV2({ tournamentId: 'cup' }),
         await tournamentV2Actions.joinInvitationV2({
             tournamentId: 'cup',
             token: 'a'.repeat(64),
@@ -417,7 +441,7 @@ test('invite action derives the joining user from session and invalidates only a
         await fixture.asUser('outsider').tournaments.canAccessTournament('cup'),
     ).toBe(false);
 
-    await tournamentV2Actions.revokeInvitationV2({ tournamentId: 'cup' });
+    await tournamentV3Actions.createInvitationV3({ tournamentId: 'cup' });
     invalidations.length = 0;
     expect(
         await tournamentV2Actions.joinInvitationV2({
@@ -432,4 +456,292 @@ test('invite action derives the joining user from session and invalidates only a
     ).toMatchObject({ ok: false });
     expect(invalidations).toEqual([]);
     expect(signIn).not.toHaveBeenCalled();
+});
+
+test('retired v2 revocation cannot reach runtime, delete a link or invalidate reads', async () => {
+    await tournamentV3Actions.updateTournamentSettingsV3({
+        tournamentId: 'cup',
+        joiningMode: 'invite-only',
+    });
+    const issued = await tournamentV3Actions.createInvitationV3({
+        tournamentId: 'cup',
+    });
+    const before = await fixture.snapshot();
+
+    expect(issued.ok).toBe(true);
+    invalidations.length = 0;
+    runtimeUnavailable = true;
+
+    for (const user of [null, 'alice', 'bob']) {
+        viewerId = user;
+
+        const result = await tournamentV2Actions.revokeInvitationV2({
+            tournamentId: 'cup',
+        });
+
+        expect(result).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+        expect(JSON.stringify(result)).not.toContain('synthetic-private');
+    }
+
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+});
+
+test('v3 management requires a participant and validates inputs before writes', async () => {
+    const before = await fixture.snapshot();
+
+    for (const user of [null, 'bob', 'outsider']) {
+        viewerId = user;
+
+        for (const result of [
+            await tournamentV3Actions.updateTournamentSettingsV3({
+                tournamentId: 'cup',
+                joiningMode: 'invite-only',
+            }),
+            await tournamentV3Actions.createInvitationV3({
+                tournamentId: 'cup',
+            }),
+            await tournamentServer.getTournamentSettingsV3('cup'),
+        ]) {
+            expect(result).toMatchObject({
+                ok: false,
+                code: user ? 'FORBIDDEN' : 'UNAUTHENTICATED',
+            });
+        }
+    }
+
+    viewerId = 'alice';
+    expect(
+        await tournamentV3Actions.updateTournamentSettingsV3({
+            tournamentId: 'cup',
+            joiningMode: 'unknown',
+        }),
+    ).toMatchObject({ ok: false, code: 'INVALID_INPUT' });
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+});
+
+test('actual tournament v2/v3 adapters preserve committed success when revalidation fails', async () => {
+    revalidationFails = true;
+
+    const created = await tournamentV2Actions.createTournamentV2({
+        name: 'Committed Cup',
+        category: 'football',
+        startDate: '2026-07-16T20:00',
+    });
+    const changed = await tournamentV3Actions.updateTournamentSettingsV3({
+        tournamentId: 'cup',
+        joiningMode: 'invite-only',
+    });
+    const issued = await tournamentV3Actions.createInvitationV3({
+        tournamentId: 'cup',
+    });
+
+    for (const result of [created, changed, issued]) {
+        expect(result).toMatchObject({ ok: true, refreshWarning: true });
+        expect(JSON.stringify(result)).not.toContain('synthetic-private');
+    }
+
+    const snapshot = await fixture.snapshot();
+    const tournaments = snapshot.tournaments.filter(
+        (row) => row.slug === 'committed-cup',
+    );
+
+    expect(tournaments).toHaveLength(1);
+    expect(
+        snapshot.participants.filter(
+            (row) => row.tournamentId === tournaments[0].id,
+        ),
+    ).toHaveLength(1);
+    expect(snapshot.invitations).toHaveLength(1);
+    expect(invalidations).toEqual([
+        '/tournament',
+        '/tournament',
+        '/tournament',
+    ]);
+});
+
+test('versioned match feedback preserves authorization, relationship checks and safe validation', async () => {
+    const before = await fixture.snapshot();
+    const input = {
+        slug: 'fixture-cup',
+        homeTeam: 'Feedback Home',
+        awayTeam: 'Feedback Away',
+        startsAt: '2026-07-16T20:00',
+    };
+
+    for (const user of [null, 'bob', 'outsider']) {
+        viewerId = user;
+
+        expect(await matchFeedback.addTournamentMatchV1(input)).toMatchObject({
+            ok: false,
+        });
+        expect(
+            await matchFeedback.endTournamentMatchV1({
+                slug: 'fixture-cup',
+                matchId: 'match',
+                homeScore: '1',
+                awayScore: '0',
+            }),
+        ).toMatchObject({ ok: false });
+    }
+
+    viewerId = 'alice';
+    expect(
+        await matchFeedback.endTournamentMatchV1({
+            slug: 'fixture-cup',
+            matchId: 'other-match',
+            homeScore: '1',
+            awayScore: '0',
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await matchFeedback.addTournamentMatchV1({ ...input, homeTeam: '' }),
+    ).toMatchObject({
+        ok: false,
+        fieldErrors: { homeTeam: 'Enter the home team.' },
+    });
+    expect(
+        await matchFeedback.endTournamentMatchV1({
+            slug: 'fixture-cup',
+            matchId: 'match',
+            homeScore: '-1',
+            awayScore: '0',
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await matchFeedback.addTournamentMatchV1({ ...input, userId: 'bob' }),
+    ).toMatchObject({ ok: false });
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+});
+
+test('actual match feedback adapters report saved results after cache failure without redirecting', async () => {
+    revalidationFails = true;
+
+    const added = await matchFeedback.addTournamentMatchV1({
+        slug: 'fixture-cup',
+        homeTeam: 'Saved Home',
+        awayTeam: 'Saved Away',
+        startsAt: '2026-07-16T20:00',
+    });
+    const ended = await matchFeedback.endTournamentMatchV1({
+        slug: 'fixture-cup',
+        matchId: 'match',
+        homeScore: '0',
+        awayScore: '0',
+    });
+
+    for (const result of [added, ended]) {
+        expect(result).toEqual({
+            ok: true,
+            data: { slug: 'fixture-cup' },
+            refreshWarning: true,
+        });
+        expect(JSON.stringify(result)).not.toContain('synthetic-private');
+    }
+
+    const snapshot = await fixture.snapshot();
+
+    expect(
+        snapshot.matches.filter((row) => row.homeTeam === 'Saved Home'),
+    ).toHaveLength(1);
+    expect(snapshot.matches.find((row) => row.id === 'match')).toMatchObject({
+        homeScore: 0,
+        awayScore: 0,
+    });
+    expect(invalidations).toEqual([
+        '/tournament/fixture-cup',
+        '/tournament/fixture-cup',
+    ]);
+});
+
+test.each(['read', 'revalidation', 'both'])(
+    'actual prediction feedback survives post-commit %s failure without repeating the write',
+    async (failure) => {
+        viewerId = 'bob';
+        matchReadFails = failure !== 'revalidation';
+        revalidationFails = failure !== 'read';
+
+        const result = await predictionFeedback.submitPredictionV1({
+            matchId: 'other-match',
+            homeScore: 3,
+            awayScore: 2,
+        });
+
+        expect(result).toMatchObject({ ok: true, refreshWarning: true });
+        expect(JSON.stringify(result)).not.toContain('synthetic-private');
+
+        if (result.ok) {
+            if (matchReadFails) {
+                expect(result.data.match).toBeNull();
+            } else {
+                expect(result.data.match?.userPrediction).toEqual({
+                    homeScore: 3,
+                    awayScore: 2,
+                });
+            }
+        }
+
+        const snapshot = await fixture.snapshot();
+
+        expect(
+            snapshot.predictions.filter(
+                (row) => row.userId === 'bob' && row.matchId === 'other-match',
+            ),
+        ).toHaveLength(1);
+        expect(
+            snapshot.participants.find(
+                (row) => row.userId === 'bob' && row.tournamentId === 'other',
+            )?.totalPredictions,
+        ).toBe(1);
+        expect(invalidations).toEqual(['/tournament']);
+    },
+);
+
+test('v1 prediction feedback preserves session, privacy, exact deadline and input guards', async () => {
+    const payload = { matchId: 'match', homeScore: 3, awayScore: 2 };
+    const before = await fixture.snapshot();
+
+    for (const user of [null, 'bob', 'outsider']) {
+        viewerId = user;
+
+        expect(
+            await predictionFeedback.submitPredictionV1(payload),
+        ).toMatchObject({ ok: false });
+    }
+
+    viewerId = 'alice';
+    expect(
+        await predictionFeedback.submitPredictionV1({
+            ...payload,
+            userId: 'bob',
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await predictionFeedback.submitPredictionV1({
+            ...payload,
+            homeScore: -1,
+        }),
+    ).toMatchObject({ ok: false });
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+
+    const result = await predictionFeedback.submitPredictionV1(payload);
+
+    expect(result).toMatchObject({
+        ok: true,
+        data: { match: { userPrediction: { homeScore: 3, awayScore: 2 } } },
+    });
+    expect(JSON.stringify(result)).not.toContain('outsider');
+    invalidations.length = 0;
+    fixture.clock.advance(1);
+
+    const saved = await fixture.snapshot();
+
+    expect(await predictionFeedback.submitPredictionV1(payload)).toMatchObject({
+        ok: false,
+    });
+    expect(await fixture.snapshot()).toEqual(saved);
+    expect(invalidations).toEqual([]);
 });

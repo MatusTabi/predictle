@@ -135,6 +135,9 @@ export const inspectFeatureBoundaries = (
         'contracts/v2.ts',
         'contracts/v2.types.ts',
         'actions/v2.ts',
+        'contracts/v3.ts',
+        'contracts/v3.types.ts',
+        'actions/v3.ts',
     ]);
     const failures: string[] = [];
     const files = new Map(

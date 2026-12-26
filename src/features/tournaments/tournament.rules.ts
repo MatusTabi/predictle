@@ -90,5 +90,5 @@ export const formatTournamentStart = (value: string): string => {
         hourCycle: 'h23',
     }).format(date);
 
-    return `${formatted} (Europe/Bratislava)`;
+    return formatted;
 };

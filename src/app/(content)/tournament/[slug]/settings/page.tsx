@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import {
     getTournamentBySlugV2,
-    getTournamentSettingsV2,
+    getTournamentSettingsV3,
 } from '@/features/tournaments/server';
 import { TournamentSettingsForm } from '@/features/tournaments/ui';
 import type { TournamentDetailPageProps } from '../../tournament-pages.types';
@@ -18,7 +18,7 @@ export default async function TournamentSettingsPage({
         notFound();
     }
 
-    const result = await getTournamentSettingsV2(tournament.id);
+    const result = await getTournamentSettingsV3(tournament.id);
 
     if (!result.ok) {
         if (result.code === 'PERSISTENCE_ERROR') {

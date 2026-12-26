@@ -122,8 +122,8 @@ tests/
 - Authenticate mutations and enforce their authorization on the server. An
   authenticated user is not automatically a participant in every tournament.
 - Validate invite links server-side and enforce invite-only joining independently
-  of what navigation or client controls display. Follow ADR-015/016 and README's
-  invitation policy when changing expiry, revocation, visibility, or joining.
+  of what navigation or client controls display. Follow ADR-015/016/021 and README's
+  invitation policy when changing expiry, reset, invalidation, visibility, or joining.
 - Apply prediction visibility rules before serializing server responses or
   rendering client props. Do not send hidden predictions to the browser.
 - Keep session handling, OAuth credentials, database tokens, and cron
@@ -204,7 +204,7 @@ tests/
 
 This document defines the agreed target, not a claim that every tool, layout, or
 feature is already implemented. The router now lives in `src/app`; the tournament
-pilot owns its UI, rules, persistence, and active v2 interface in
+pilot owns its UI, rules, persistence, and active v2 creation/joining interface in
 `src/features/tournaments`. Pilot-required shared modules live in `src/shared`,
 while other workflows remain in root-level `components/`, `backend/`, `db/`, and
 `lib/` behind explicit compatibility bridges. See README's tournament boundaries
@@ -217,9 +217,13 @@ v1 creation is retired. See README before applying the new 0002 migration.
 The existing local and production Turso databases were adopted and migrated on
 2026-12-22; see README's migration workflow for the verified state. For any other
 existing, unadopted target, follow its target-specific backup/restore and baseline
-adoption procedure before the first migration. React Hook Form/Zod and explicit
-versioned contracts are implemented only for the tournament pilot; comprehensive
-later-stage feature coverage and migration of other slices remain outstanding.
+adoption procedure before the first migration. BET-006 adds v3 settings/invitation
+management without standalone revocation; old v2 revoke requests fail without
+database access. Shared session-scoped Radix toasts report user actions. Narrow
+legacy match/prediction feedback adapters use v1, and the two match forms now use
+React Hook Form/Zod. These are bounded UI prerequisites, not Stage 6/7 slice
+migrations; comprehensive later-stage coverage remains outstanding. New UI tests
+were waived for BET-006; retain existing tests and server/business verification.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

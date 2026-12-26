@@ -111,8 +111,11 @@ See [BET-004](docs/bets/BET-004.md) and its
 The tournament feature has deliberately separate public surfaces:
 
 - `contracts/v2` exports active client-safe schemas/types; `actions/v2` exports
-  versioned Server Actions. Results distinguish safe failures from successful data.
-- `server.ts` is server-only and exposes v2 page reads plus participation/metadata
+  versioned creation/joining actions. Settings and invitation management use the
+  narrow `contracts/v3` and `actions/v3` boundary without a revoke capability.
+  Results distinguish safe failures from confirmed writes; optional refresh-warning
+  metadata preserves success when post-commit revalidation fails.
+- `server.ts` is server-only and exposes versioned page reads plus participation/metadata
   integration helpers. Sessions are resolved at this boundary, never from input IDs.
 - `ui.ts` is a server-only presentation entry for thin route composition. The
   creation form uses React Hook Form/Zod; successful submission refreshes the
@@ -130,9 +133,11 @@ Stage 5 adds joining settings and invitations; see [BET-005](docs/bets/BET-005.m
 and its [approved design](docs/bets/BET-005-design.md). Existing tournaments remain
 open after migration. New tournaments default to invite-only (with an open choice),
 and creation atomically enrolls the creator. Every participant can change joining
-mode and create/copy/replace/revoke invitations in `/tournament/[slug]/settings`.
-There is one reusable link per tournament, valid for one hour. Replacing/revoking
-it or changing joining mode invalidates it without removing existing participants.
+mode and create/copy/reset invitations in `/tournament/[slug]/settings`.
+There is one reusable link per tournament, valid for one hour. Resetting it or
+changing joining mode invalidates it without removing existing participants.
+Standalone revocation is retired under [ADR-021](docs/adr/ADR-021.md): old v2 revoke
+requests return a safe refresh-required failure without database access or writes.
 
 Invite-only tournaments are absent from nonparticipant lists and ordinary detail
 reads. `/invite/[token]` exposes only basic preview metadata for a valid link.
@@ -158,6 +163,30 @@ local text remains local wall-clock text, date-only values mean local midnight,
 and explicit offsets are honored. Invalid text has an unavailable state. This
 presentation policy does not convert stored values or resolve naive DST times.
 Upcoming/Started labels are read-time snapshots, not live-match guarantees.
+
+### Compact controls and action feedback
+
+[BET-006](docs/bets/BET-006.md) adds a participant-only gear menu for Edit matches
+and Settings, while Matches remains separate. Dates retain Bratislava semantics
+without the visible timezone suffix. Active invitations use a selectable read-only
+URL input with icon-only Copy and Reset controls. The full URL comes from the actual
+browser origin after hydration; until then the input shows a preparing-link state
+and Copy is disabled. Clipboard failure keeps that same input available for manual copy.
+
+A session-scoped Radix toast boundary reports existing user mutations/copy at the
+bottom right and survives client navigation. Successes dismiss after five seconds;
+errors/warnings after eight, with manual dismissal and library-managed pause.
+Field errors and page read/loading/stale states stay inline. Notification text
+never includes invitation tokens/URLs or prediction values. Committed writes with
+observed refresh failures produce a warning, not a failed-write retry prompt;
+unknown transport outcomes require refreshing before retrying.
+
+The legacy match and prediction owners expose narrow v1 feedback contracts/actions
+for active UI callers, without moving those slices or changing business rules.
+Match creation/result forms use React Hook Form/Zod. Old redirecting match actions
+and the old prediction action retain their compatibility contracts. New UI/browser
+tests were explicitly waived for this increment; existing probes remain, while
+server-adapter tests cover guarded writes and post-commit failures with disposable data.
 
 Temporary compatibility bridges retain one canonical implementation:
 
@@ -191,7 +220,7 @@ previous verified state until separately authorized migration. Do not apply 0002
 merely because its code and isolated tests exist.
 
 Invitation verification includes guarded SQL write ordering, exact expiry,
-revocation/rotation, membership/stat preservation, action/session boundaries,
+reset/retired-revoke rejection, membership/stat preservation, action/session boundaries,
 fixed sign-in return paths, route precedence, static markup, and clipboard fallback.
 Live Google sign-in return, browser end-to-end/accessibility/visual checks, remote
 multi-connection behavior, and real deployment remain unverified; perform those

@@ -19,31 +19,15 @@ test('a local tournament starts exactly at its Bratislava wall-clock boundary', 
         ),
     ).toBe('started');
     expect(formatTournamentStart('2026-07-15T20:00')).toBe(
-        '15 Jul 2026, 20:00 (Europe/Bratislava)',
+        '15 Jul 2026, 20:00',
     );
 });
 
 test.each([
-    [
-        '2026-01-15T20:00',
-        '2026-01-15T19:00:00Z',
-        '15 Jan 2026, 20:00 (Europe/Bratislava)',
-    ],
-    [
-        '2026-07-15',
-        '2026-07-14T22:00:00Z',
-        '15 Jul 2026, 00:00 (Europe/Bratislava)',
-    ],
-    [
-        '2026-07-15T18:00:00Z',
-        '2026-07-15T18:00:00Z',
-        '15 Jul 2026, 20:00 (Europe/Bratislava)',
-    ],
-    [
-        '2026-01-15T18:00:00-01:00',
-        '2026-01-15T19:00:00Z',
-        '15 Jan 2026, 20:00 (Europe/Bratislava)',
-    ],
+    ['2026-01-15T20:00', '2026-01-15T19:00:00Z', '15 Jan 2026, 20:00'],
+    ['2026-07-15', '2026-07-14T22:00:00Z', '15 Jul 2026, 00:00'],
+    ['2026-07-15T18:00:00Z', '2026-07-15T18:00:00Z', '15 Jul 2026, 20:00'],
+    ['2026-01-15T18:00:00-01:00', '2026-01-15T19:00:00Z', '15 Jan 2026, 20:00'],
 ])(
     'start %s handles date-only, winter/summer and explicit offsets',
     (value, instant, label) => {
@@ -109,7 +93,7 @@ test.each(['UTC', 'America/Los_Angeles', 'Asia/Tokyo'])(
 
         expect(child.exitCode).toBe(0);
         expect(JSON.parse(child.stdout.toString())).toEqual([
-            '15 Jul 2026, 20:00 (Europe/Bratislava)',
+            '15 Jul 2026, 20:00',
             'started',
         ]);
     },

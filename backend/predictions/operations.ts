@@ -1,18 +1,7 @@
-import { z } from 'zod';
-import {
-    identifierSchema,
-    parseInput,
-    scoreSchema,
-    withSafePersistenceErrors,
-} from '../access/validation';
+import { parseInput, withSafePersistenceErrors } from '../access/validation';
 import { getMatchStartState } from '../matches/start-time';
 import type { PredictionDependencies } from './prediction.types';
-
-const predictionSchema = z.object({
-    matchId: identifierSchema,
-    homeScore: scoreSchema,
-    awayScore: scoreSchema,
-});
+import { predictionInputSchema } from './validation';
 
 export const createPredictionOperations = ({
     repository,
@@ -22,7 +11,7 @@ export const createPredictionOperations = ({
     now,
 }: PredictionDependencies) => ({
     submitPrediction: async (payload: unknown) => {
-        const input = parseInput(predictionSchema, payload);
+        const input = parseInput(predictionInputSchema, payload);
         const match = await getMatch(input.matchId);
 
         if (!match?.tournamentId) {

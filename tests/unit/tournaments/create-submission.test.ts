@@ -96,7 +96,7 @@ test('successful creation refreshes owned data before navigation', async () => {
     ]);
 });
 
-test('transport errors report a safe retryable error without refreshing or navigating', async () => {
+test('transport errors report an unknown outcome without refreshing or retrying', async () => {
     const calls: string[] = [];
 
     await submitTournamentForm(
@@ -107,7 +107,7 @@ test('transport errors report a safe retryable error without refreshing or navig
     );
 
     expect(calls).toEqual([
-        'Unable to create the tournament. Please try again.',
+        'Unable to confirm tournament creation. Refresh before retrying.',
     ]);
 });
 

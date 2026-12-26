@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/shared/ui/button';
+import { useToast } from '@/shared/ui/toast';
 import { createTournamentV2Schema } from '../contracts/v2';
 import type { CreateTournamentV2Input } from '../contracts/v2.types';
 import { createTournamentV2 } from '../actions/v2';
@@ -53,6 +54,8 @@ const CreateTournamentForm = () => {
 
     const router = useRouter();
 
+    const notify = useToast();
+
     const submit = form.handleSubmit(async (input) => {
         form.clearErrors('root');
 
@@ -66,11 +69,17 @@ const CreateTournamentForm = () => {
                 ),
             rootError: (message) => form.setError('root', { message }),
             invalidate: () =>
-                queryClient.invalidateQueries({
-                    queryKey: tournamentsQueryKey(session?.user?.id ?? null),
-                }),
+                queryClient.invalidateQueries(
+                    {
+                        queryKey: tournamentsQueryKey(
+                            session?.user?.id ?? null,
+                        ),
+                    },
+                    { throwOnError: true },
+                ),
             navigate: (url) => router.push(url),
             refresh: () => router.refresh(),
+            notify,
         });
     });
 
@@ -134,7 +143,7 @@ const CreateTournamentForm = () => {
                 </p>
             </div>
             {form.formState.errors.root && (
-                <p role="alert">{form.formState.errors.root.message}</p>
+                <p>{form.formState.errors.root.message}</p>
             )}
             <Button
                 type="submit"

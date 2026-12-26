@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider } from 'next-auth/react';
 import type { ReactNode } from 'react';
+import { ToastProvider } from '@/shared/ui/toast';
 import type {
     TournamentV2,
     TournamentDetailV2,
@@ -36,6 +37,11 @@ mock.module('../../src/features/tournaments/actions/v2', () => ({
     signInForInvitationV2: async () => ({ ok: false }),
 }));
 
+mock.module('../../src/features/tournaments/actions/v3', () => ({
+    createInvitationV3: async () => ({ ok: false }),
+    updateTournamentSettingsV3: async () => ({ ok: false }),
+}));
+
 const {
     CreateTournamentView,
     TournamentList,
@@ -52,7 +58,7 @@ const render = (children: ReactNode) =>
             }}
         >
             <QueryClientProvider client={new QueryClient()}>
-                {children}
+                <ToastProvider>{children}</ToastProvider>
             </QueryClientProvider>
         </SessionProvider>,
     );
@@ -187,9 +193,10 @@ test('participant settings markup has accessible mode control, expiry and lifecy
 
     expect(markup).toContain('for="joining-mode"');
     expect(markup).toContain('id="joining-mode"');
-    expect(markup).toContain('Copy invitation');
-    expect(markup).toContain('Replace invitation');
-    expect(markup).toContain('Revoke invitation');
-    expect(markup).toContain('Europe/Bratislava');
-    expect(markup).toContain(`/invite/${'a'.repeat(64)}`);
+    expect(markup).toContain('Copy link');
+    expect(markup).toContain('Reset invitation');
+    expect(markup).not.toContain('Revoke invitation');
+    expect(markup).not.toContain('Europe/Bratislava');
+    expect(markup).toContain('id="invitation-link"');
+    expect(markup).toContain('Preparing invitation link');
 });

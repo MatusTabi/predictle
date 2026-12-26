@@ -30,6 +30,15 @@ export const safeTournamentResultV2 = <T>(
     operation: () => Promise<T>,
 ): Promise<TournamentResultV2<T>> => safeTournamentResultV1(operation);
 
+export const retiredInvitationRevocation = async (): Promise<
+    TournamentResultV2<{ success: boolean }>
+> => ({
+    ok: false,
+    code: 'FORBIDDEN',
+    message:
+        'Standalone revocation is no longer available. Refresh the page to manage invitations.',
+});
+
 export const createTournamentBoundaryV2 = (
     operations: ReturnType<typeof createTournamentOperations>,
     userId: string | null,
@@ -99,8 +108,11 @@ export const createTournamentBoundaryV2 = (
         createInvitationV2: (input: unknown) =>
             safeTournamentResultV2(() => operations.createInvitation(input)),
 
-        revokeInvitationV2: (input: unknown) =>
-            safeTournamentResultV2(() => operations.revokeInvitation(input)),
+        revokeInvitationV2: async (input: unknown) => {
+            void input;
+
+            return retiredInvitationRevocation();
+        },
 
         previewInvitationV2: async (input: unknown) => {
             const value = await operations.previewInvitation(input);

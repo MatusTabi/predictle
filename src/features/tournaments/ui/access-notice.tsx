@@ -4,12 +4,16 @@ import { signIn, useSession } from 'next-auth/react';
 import { useJoinTournamentMutation } from './mutation';
 import type { TournamentAccessNoticeProps } from './tournament-ui.types';
 import { Button } from '@/shared/ui/button';
+import { useToast } from '@/shared/ui/toast';
 
 const TournamentAccessNotice = ({
     tournament,
 }: TournamentAccessNoticeProps) => {
     const { status } = useSession();
+
     const mutation = useJoinTournamentMutation();
+
+    const notify = useToast();
 
     return (
         <section className="rounded-lg border border-inverse-on-surface p-8">
@@ -23,7 +27,12 @@ const TournamentAccessNotice = ({
                     if (status !== 'authenticated') {
                         void signIn('google', {
                             callbackUrl: `/tournament/${tournament.slug}`,
-                        });
+                        }).catch(() =>
+                            notify({
+                                title: 'Unable to start sign-in. Please try again.',
+                                variant: 'error',
+                            }),
+                        );
 
                         return;
                     }
@@ -37,11 +46,6 @@ const TournamentAccessNotice = ({
                       ? 'Join tournament'
                       : 'Sign in to join'}
             </Button>
-            {mutation.isError && (
-                <p role="alert" className="mt-4">
-                    Unable to join. Please try again.
-                </p>
-            )}
         </section>
     );
 };

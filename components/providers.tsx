@@ -7,13 +7,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider, useSession } from 'next-auth/react';
 import type { ProvidersProps } from './providers.types';
 import { Button } from './ui/button';
+import { ToastProvider } from '@/shared/ui/toast';
 
 const QueryScope = ({ children }: PropsWithChildren) => {
     const [queryClient] = useState(() => new QueryClient());
 
     return (
         <QueryClientProvider client={queryClient}>
-            {children}
+            <ToastProvider>{children}</ToastProvider>
         </QueryClientProvider>
     );
 };

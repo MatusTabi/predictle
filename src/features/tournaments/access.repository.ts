@@ -98,32 +98,6 @@ export const createTournamentAccessRepository = (db: Database) => ({
         return rows[0] ?? null;
     },
 
-    revokeInvitation: async (userId: string, tournamentId: string) => {
-        // A guarded no-op update establishes authorization even when no invite exists.
-        const [rows] = await db.batch([
-            db
-                .update(tournament)
-                .set({ id: tournamentId })
-                .where(
-                    and(
-                        eq(tournament.id, tournamentId),
-                        participantPredicate(userId, tournamentId),
-                    ),
-                )
-                .returning({ id: tournament.id }),
-            db
-                .delete(tournamentInvite)
-                .where(
-                    and(
-                        eq(tournamentInvite.tournamentId, tournamentId),
-                        participantPredicate(userId, tournamentId),
-                    ),
-                ),
-        ]);
-
-        return rows.length > 0;
-    },
-
     getInvitationTournament: async (token: string, now: number) => {
         const [row] = await db
             .select({ tournament })

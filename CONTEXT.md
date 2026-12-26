@@ -16,8 +16,11 @@ joining or joining through an invitation.
 hold a valid invitation; its existing participants retain access.
 
 **Invitation**: A reusable, shareable invitation to join one tournament, valid for
-one hour unless replaced, revoked, or invalidated by a joining-mode change.
+one hour unless replaced or invalidated by a joining-mode change.
 _Avoid_: Membership, access to predictions
+
+**Reset invitation**: Replace the current invitation with a new one, immediately
+invalidating the old link and starting a new one-hour validity period.
 
 **Creator**: The user who creates a tournament and becomes its first participant,
 without receiving exclusive management privileges.
