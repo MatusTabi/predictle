@@ -19,12 +19,6 @@ type MatchCardProps = {
     match: MatchDTO;
 };
 
-const getMatchStartDate = (match: MatchDTO) => {
-    return new Date(`${match.date}T${match.startTime}`);
-};
-
-const liveWindowMs = 2 * 60 * 60 * 1000;
-
 const MatchCard = ({ match }: MatchCardProps) => {
     const [currentMatch, setCurrentMatch] = useState(match);
     const [isEditing, setIsEditing] = useState(!match.predicted);
@@ -36,22 +30,16 @@ const MatchCard = ({ match }: MatchCardProps) => {
     );
     const { mutate, isPending } = useSubmitPredictionMutation();
 
-    const now = new Date();
-    const matchStartDate = getMatchStartDate(currentMatch);
-    const hasStarted = now >= matchStartDate;
-    const isLive =
-        hasStarted && now < new Date(matchStartDate.getTime() + liveWindowMs);
-    const shouldShowFinishedTag = currentMatch.hasEnded || (hasStarted && !isLive);
+    const hasStarted = currentMatch.hasStarted;
+    const isLive = currentMatch.isLive;
+    const shouldShowFinishedTag =
+        currentMatch.hasEnded || (hasStarted && !isLive);
     const predictionsClosed = hasStarted || currentMatch.hasEnded;
-    const canEdit = currentMatch.predicted && !hasStarted && !currentMatch.hasEnded;
+    const canEdit =
+        currentMatch.predicted && !hasStarted && !currentMatch.hasEnded;
 
     const canSubmit = () => {
-        if (
-            !isEditing ||
-            hasStarted ||
-            currentMatch.hasEnded ||
-            isPending
-        ) {
+        if (!isEditing || hasStarted || currentMatch.hasEnded || isPending) {
             return false;
         }
 

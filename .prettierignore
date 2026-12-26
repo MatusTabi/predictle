@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+.git/
+.husky/_/
+drizzle/
+next-env.d.ts
+bun.lock
+package-lock.json
+.env*
+*.db
+*.db-*
+*.db.*
+*.tsbuildinfo

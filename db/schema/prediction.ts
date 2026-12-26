@@ -4,6 +4,7 @@ import {
     integer,
     uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 import { matches } from './match';
 import { users } from './auth';
 
@@ -23,7 +24,7 @@ export const predictions = sqliteTable(
         awayScore: integer('awayScore').notNull(),
         createdAt: text('createdAt')
             .notNull()
-            .default(new Date().toISOString()),
+            .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
     },
     (table) => [
         uniqueIndex('predictions_user_match_unique').on(
