@@ -3,6 +3,7 @@ import {
     predictions,
     tournament,
     tournamentParticipant,
+    tournamentInvite,
     users,
 } from '../../db/schema';
 import { createTournamentFixture } from '@/features/tournaments/testing';
@@ -83,6 +84,10 @@ export const createServerFixture = async () => {
         });
 
         const clock = createClock(new Date('2026-07-15T17:59:59.999Z'));
+        let tokenSequence = 0;
+
+        const generateToken = () =>
+            (++tokenSequence).toString(16).padStart(64, '0');
         const matchRepository = createMatchRepository(db);
         const predictionRepository = createPredictionRepository(db);
         const leaderboardRepository = createLeaderboardRepository(db);
@@ -93,6 +98,7 @@ export const createServerFixture = async () => {
                 db,
                 userId,
                 now: clock.now,
+                generateToken,
             });
             const matchOperations = createMatchOperations({
                 ...context,
@@ -117,6 +123,10 @@ export const createServerFixture = async () => {
         };
 
         const snapshot = async () => ({
+            invitations: await db
+                .select()
+                .from(tournamentInvite)
+                .orderBy(tournamentInvite.tournamentId),
             matches: await db.select().from(matches).orderBy(matches.id),
             predictions: await db
                 .select()

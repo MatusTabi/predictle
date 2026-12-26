@@ -1,7 +1,7 @@
-import type { TournamentResultV1 } from '../contracts/v1.types';
+import type { TournamentResultV2 } from '../contracts/v2.types';
 
-export const unwrapTournamentResultV1 = <T>(
-    result: TournamentResultV1<T>,
+export const unwrapTournamentResultV2 = <T>(
+    result: TournamentResultV2<T>,
 ): T => {
     if (!result.ok) {
         throw new Error(result.message);

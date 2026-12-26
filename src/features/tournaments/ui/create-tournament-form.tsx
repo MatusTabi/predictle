@@ -6,9 +6,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/shared/ui/button';
-import { createTournamentV1Schema } from '../contracts/v1';
-import type { CreateTournamentV1Input } from '../contracts/v1.types';
-import { createTournamentV1 } from '../actions/v1';
+import { createTournamentV2Schema } from '../contracts/v2';
+import type { CreateTournamentV2Input } from '../contracts/v2.types';
+import { createTournamentV2 } from '../actions/v2';
 import { tournamentsQueryKey } from './query-identity';
 import { submitTournamentForm } from './create-submission';
 
@@ -37,9 +37,14 @@ const fields = [
 ] as const;
 
 const CreateTournamentForm = () => {
-    const form = useForm<CreateTournamentV1Input>({
-        resolver: zodResolver(createTournamentV1Schema),
-        defaultValues: { name: '', category: '', startDate: '' },
+    const form = useForm<CreateTournamentV2Input>({
+        resolver: zodResolver(createTournamentV2Schema),
+        defaultValues: {
+            name: '',
+            category: '',
+            startDate: '',
+            joiningMode: 'invite-only',
+        },
     });
 
     const queryClient = useQueryClient();
@@ -52,7 +57,7 @@ const CreateTournamentForm = () => {
         form.clearErrors('root');
 
         await submitTournamentForm(input, {
-            create: createTournamentV1,
+            create: createTournamentV2,
             fieldError: (field, message) =>
                 form.setError(
                     field,
@@ -105,6 +110,29 @@ const CreateTournamentForm = () => {
                     )}
                 </div>
             ))}
+            <div className="flex flex-col gap-2">
+                <label htmlFor="tournament-joiningMode" className="font-medium">
+                    Who can join?
+                </label>
+                <select
+                    {...form.register('joiningMode')}
+                    id="tournament-joiningMode"
+                    disabled={form.formState.isSubmitting}
+                    aria-invalid={Boolean(form.formState.errors.joiningMode)}
+                    aria-describedby="tournament-joiningMode-help tournament-joiningMode-error"
+                    className="min-h-12 rounded-lg border border-inverse-on-surface bg-surface px-4 text-on-surface"
+                >
+                    <option value="invite-only">By invitation only</option>
+                    <option value="open">Anyone signed in</option>
+                </select>
+                <p id="tournament-joiningMode-help">
+                    You automatically join as the first participant. Every
+                    participant can manage invitations and joining settings.
+                </p>
+                <p id="tournament-joiningMode-error" role="alert">
+                    {form.formState.errors.joiningMode?.message}
+                </p>
+            </div>
             {form.formState.errors.root && (
                 <p role="alert">{form.formState.errors.root.message}</p>
             )}

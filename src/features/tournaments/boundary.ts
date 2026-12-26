@@ -73,10 +73,25 @@ export const createTournamentBoundaryV1 = (
             };
         }),
 
-    createTournamentV1: (input: unknown) =>
-        safeTournamentResultV1(async () =>
-            detailV1(await operations.createTournament(input)),
-        ),
+    createTournamentV1: (
+        input: unknown,
+    ): Promise<TournamentResultV1<TournamentDetailV1>> =>
+        safeTournamentResultV1(async () => {
+            // Deliberately ignore the retired contract's payload, never reinterpret it.
+            void input;
+
+            if (!userId) {
+                throw new TournamentError(
+                    'UNAUTHENTICATED',
+                    'Sign in to continue.',
+                );
+            }
+
+            throw new TournamentError(
+                'FORBIDDEN',
+                'Refresh the application to create a tournament.',
+            );
+        }),
 
     joinTournamentV1: (input: unknown) =>
         safeTournamentResultV1(async () => {

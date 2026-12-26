@@ -132,6 +132,9 @@ export const inspectFeatureBoundaries = (
         'contracts/v1.ts',
         'contracts/v1.types.ts',
         'actions/v1.ts',
+        'contracts/v2.ts',
+        'contracts/v2.types.ts',
+        'actions/v2.ts',
     ]);
     const failures: string[] = [];
     const files = new Map(
@@ -200,7 +203,9 @@ export const inspectFeatureBoundaries = (
     }
 
     for (const path of sources.keys()) {
-        const contract = path === feature + 'contracts/v1.ts';
+        const contract =
+            /^contracts\/v\d+\.ts$/.test(path.slice(feature.length)) &&
+            path.startsWith(feature);
 
         if (!contract && !directives(path, 'use client')) {
             continue;

@@ -162,6 +162,7 @@ describe('production server boundary operations through isolated persistence', (
             'category',
             'id',
             'isLive',
+            'joiningMode',
             'players',
             'slug',
             'startDate',
@@ -173,7 +174,7 @@ describe('production server boundary operations through isolated persistence', (
         expect(JSON.stringify(available)).not.toContain('Alice');
     });
 
-    test('create requires sign-in, validates input, and does not auto-enroll the creator', async () => {
+    test('create requires sign-in, validates input, and auto-enrolls the creator', async () => {
         const data = {
             name: 'New Cup',
             category: 'football',
@@ -189,13 +190,13 @@ describe('production server boundary operations through isolated persistence', (
         const viewer = fixture.asUser('alice');
         const created = await viewer.tournaments.createTournament(data);
 
-        expect(created.players).toBe(0);
+        expect(created.players).toBe(1);
         expect(await viewer.tournaments.canAccessTournament(created.id)).toBe(
-            false,
+            true,
         );
         expect(
             await fixture.db.select().from(tournamentParticipant),
-        ).toHaveLength(2);
+        ).toHaveLength(3);
     });
 
     test.each(['a'.repeat(200), 'İ'.repeat(200)])(
@@ -220,7 +221,6 @@ describe('production server boundary operations through isolated persistence', (
                 ).toBe(created.id);
             }
 
-            await viewer.tournaments.joinTournament(second.id);
             await viewer.matches.addTournamentMatch(second.slug, addMatch());
 
             expect(

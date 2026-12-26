@@ -1,24 +1,20 @@
 import {
     matches,
     predictions,
-    tournament,
     tournamentParticipant,
     users,
 } from '../../db/schema';
 import type { DatabaseFixture } from './database.types';
+import { sql } from 'drizzle-orm';
 
 export const seedFixture = async (db: DatabaseFixture['db']): Promise<void> => {
     await db.insert(users).values([
         { id: 'alice', name: 'Alice', email: 'alice@example.invalid' },
         { id: 'bob', name: 'Bob', email: 'bob@example.invalid' },
     ]);
-    await db.insert(tournament).values({
-        id: 'cup',
-        name: 'Fixture Cup',
-        slug: 'fixture-cup',
-        category: 'football',
-        startDate: '2026-07-15',
-    });
+    // Explicit legacy columns let the same synthetic records seed pre-0002 upgrades.
+    await db.run(sql`INSERT INTO tournament (id, name, slug, category, start_date)
+        VALUES ('cup', 'Fixture Cup', 'fixture-cup', 'football', '2026-07-15')`);
     await db.insert(tournamentParticipant).values({
         id: 'participant',
         userId: 'alice',

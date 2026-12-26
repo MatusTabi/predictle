@@ -1,7 +1,7 @@
 import { getTournamentMatchesWithPredictions } from '@/backend/matches/service';
 import {
-    getTournamentBySlugV1 as getTournamentBySlug,
-    getTournamentParticipantsV1 as getTournamentParticipants,
+    getTournamentBySlugV2 as getTournamentBySlug,
+    getTournamentParticipantsV2 as getTournamentParticipants,
     canAccessTournament,
 } from '@/features/tournaments/server';
 import TournamentMatchesContent from '@/components/tournament/tournament-matches-content';

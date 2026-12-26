@@ -23,7 +23,7 @@ test('pilot UI static markup checks run in an isolated process, not a browser', 
     );
     const output = child.stdout.toString() + child.stderr.toString();
 
-    expect(output).toContain('3 pass');
+    expect(output).toContain('6 pass');
     expect(output).toContain('0 fail');
     expect(child.exitCode).toBe(0);
 });

@@ -35,10 +35,10 @@ and restore rehearsal were subsequently verified in authorized Stage 3 preparati
 remote inspection/recovery remain deferred. Evidence remains in the conversation.
 **Stages 1–3** are complete with human acceptance. Stage 3 was accepted on
 2026-12-21 after implementation verification and final Critic approval, under
-accepted ADR-008/009/010. Stage 4 is implemented and in review under approved
-BET-004 design and accepted ADR-011/012/013/014; completion still requires
-independent implementation approval and human acceptance. Stages 5–10 are
-**Not started**.
+accepted ADR-008/009/010. The human confirmed Stage 4 completion before authorizing
+Stage 5. Stage 5 is complete under BET-005 and accepted ADR-015/016/017/018.
+Review findings, verification evidence, and human acceptance remain in the
+conversation. Stages 6–10 are **Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
@@ -46,8 +46,8 @@ independent implementation approval and human acceptance. Stages 5–10 are
 | 1     | Bun tooling and a minimal test safety net                      | Complete    |
 | 2     | Critical server-side access and privacy rules                  | Complete    |
 | 3     | Reproducible migrations and validated configuration            | Complete    |
-| 4     | First complete vertical slice and versioned internal interface | In review   |
-| 5     | Tournament settings, open joining, and invite links            | Not started |
+| 4     | First complete vertical slice and versioned internal interface | Complete    |
+| 5     | Tournament settings, open joining, and invite links            | Complete    |
 | 6     | Manual match management and unambiguous time handling          | Not started |
 | 7     | Reliable prediction workflow                                   | Not started |
 | 8     | Repeatable scoring and consistent leaderboards                 | Not started |
@@ -229,20 +229,23 @@ migration of their callers, not versioning every internal helper.
 
 **Depends on:** Stage 4. **Type:** missing product behavior.
 
-### Decisions before implementation
-
-Confirm who can change tournament settings, the default joining mode for
-existing tournaments, invite expiry/revocation/reuse, and discoverability of
-invite-only tournaments. Also confirm whether creating a tournament automatically
-joins its creator. Do not infer these from match-management permissions.
+See [BET-005](bets/BET-005.md) and its [approved design](bets/BET-005-design.md).
+The human confirmed equal participant management, existing-open/new-invite-only
+defaults, creator enrollment, one reusable one-hour link, revocation/rotation and
+mode-change invalidation, private discovery, and explicit authenticated joining.
+Code/migrations are prepared; real database changes and deployment are separate.
 
 ### Scope
 
-- [ ] Add tournament joining settings and invite persistence through migrations.
-- [ ] Implement open joining and server-validated invite-link joining, preserving
+- [x] Add tournament joining settings and invite persistence through migrations.
+- [x] Implement open joining and server-validated invite-link joining, preserving
       existing participation and preventing duplicate participant records.
-- [ ] Add settings, invite sharing, and joining UI using the versioned contracts.
-- [ ] Apply the selected policy to every joining path, including legacy callers.
+- [x] Add settings, invite sharing, and joining UI using the versioned contracts.
+- [x] Apply the selected policy to every joining path, including legacy callers.
+
+Implementation is complete. Live browser/Google OAuth, visual/accessibility, and
+remote multi-connection
+verification remain unclaimed; isolated production-code tests are not those checks.
 
 **Complete when:** both joining modes work end to end; invalid or revoked links
 are rejected according to the agreed policy; changing modes cannot be bypassed

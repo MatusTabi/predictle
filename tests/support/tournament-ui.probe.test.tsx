@@ -3,33 +3,45 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider } from 'next-auth/react';
 import type { ReactNode } from 'react';
-import type { TournamentV1 } from '@/features/tournaments/contracts/v1';
+import type {
+    TournamentV2,
+    TournamentDetailV2,
+} from '@/features/tournaments/contracts/v2';
 
 // Static markup only. Isolated mocks avoid importing live Server Actions in Bun.
 mock.module('server-only', () => ({}));
 mock.module('next/navigation', () => ({
     useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
-mock.module('../../src/features/tournaments/actions/v1', () => ({
-    createTournamentV1: async () => ({
+mock.module('../../src/features/tournaments/actions/v2', () => ({
+    createTournamentV2: async () => ({
         ok: false,
         code: 'UNAUTHENTICATED',
         message: 'Sign in to continue.',
     }),
-    getTournamentsV1: async () => ({
+    getTournamentsV2: async () => ({
         ok: false,
         code: 'UNAUTHENTICATED',
         message: 'Sign in to continue.',
     }),
-    joinTournamentV1: async () => ({
+    joinTournamentV2: async () => ({
         ok: false,
         code: 'UNAUTHENTICATED',
         message: 'Sign in to continue.',
     }),
+    createInvitationV2: async () => ({ ok: false }),
+    revokeInvitationV2: async () => ({ ok: false }),
+    updateTournamentSettingsV2: async () => ({ ok: false }),
+    joinInvitationV2: async () => ({ ok: false }),
+    signInForInvitationV2: async () => ({ ok: false }),
 }));
 
-const { CreateTournamentView, TournamentList } =
-    await import('@/features/tournaments/ui');
+const {
+    CreateTournamentView,
+    TournamentList,
+    TournamentSettingsForm,
+    InvitationView,
+} = await import('@/features/tournaments/ui');
 
 const render = (children: ReactNode) =>
     renderToStaticMarkup(
@@ -62,7 +74,7 @@ test('creation markup has associated labels, field constraints and an explicit t
 });
 
 test('list markup renders truthful started, upcoming and unavailable status', () => {
-    const row: TournamentV1 = {
+    const row: TournamentV2 = {
         id: 'one',
         slug: 'one',
         title: 'One Cup',
@@ -70,6 +82,7 @@ test('list markup renders truthful started, upcoming and unavailable status', ()
         isLive: true,
         startStatus: 'started',
         players: 1,
+        joiningMode: 'open',
     };
     const markup = render(
         <TournamentList
@@ -99,7 +112,84 @@ test('empty list markup distinguishes participation from creating a tournament',
     );
 
     expect(markup).toContain(
-        'Creating a tournament does not automatically join it.',
+        'Creating a tournament automatically joins you as its first participant.',
     );
     expect(markup).toContain('No tournaments available. Create your own!');
+});
+
+const privateTournament: TournamentDetailV2 = {
+    id: 'cup',
+    slug: 'invite',
+    title: 'Private Cup',
+    category: 'hockey',
+    startDate: '2026-07-16T20:00',
+    startStatus: 'upcoming',
+    isLive: false,
+    players: 1,
+    joiningMode: 'invite-only',
+};
+
+test('invitation markup requires explicit joining and explains the sign-in return', () => {
+    const token = 'a'.repeat(64);
+    const anonymous = render(
+        <InvitationView
+            token={token}
+            tournament={privateTournament}
+            signedIn={false}
+            isParticipant={false}
+        />,
+    );
+    const authenticated = render(
+        <InvitationView
+            token={token}
+            tournament={privateTournament}
+            signedIn
+            isParticipant={false}
+        />,
+    );
+
+    expect(anonymous).toContain('Sign in with Google');
+    expect(anonymous).toContain('return here to confirm joining');
+    expect(authenticated).toContain('Join tournament');
+    expect(authenticated).not.toContain('Sign in with Google');
+    expect(authenticated).toContain('Joining requires your confirmation');
+});
+
+test('unavailable invitations have no tournament metadata or join control', () => {
+    const markup = render(
+        <InvitationView
+            token="invalid"
+            tournament={null}
+            signedIn={false}
+            isParticipant={false}
+        />,
+    );
+
+    expect(markup).toContain('Invitation unavailable');
+    expect(markup).not.toContain('Private Cup');
+    expect(markup).not.toContain('Join tournament');
+});
+
+test('participant settings markup has accessible mode control, expiry and lifecycle controls', () => {
+    const markup = render(
+        <TournamentSettingsForm
+            tournament={privateTournament}
+            settings={{
+                tournamentId: 'cup',
+                joiningMode: 'invite-only',
+                invitation: {
+                    token: 'a'.repeat(64),
+                    expiresAt: Date.parse('2026-07-16T18:00Z'),
+                },
+            }}
+        />,
+    );
+
+    expect(markup).toContain('for="joining-mode"');
+    expect(markup).toContain('id="joining-mode"');
+    expect(markup).toContain('Copy invitation');
+    expect(markup).toContain('Replace invitation');
+    expect(markup).toContain('Revoke invitation');
+    expect(markup).toContain('Europe/Bratislava');
+    expect(markup).toContain(`/invite/${'a'.repeat(64)}`);
 });

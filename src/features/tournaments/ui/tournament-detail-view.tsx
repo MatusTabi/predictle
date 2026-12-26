@@ -71,15 +71,23 @@ const TournamentDetailView = ({
             </section>
 
             {canAccess ? (
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-                    <section className="border border-inverse-on-surface rounded-lg p-8 min-w-0 overflow-x-auto">
-                        <h2 className="text-2xl font-bold text-on-surface mb-4">
-                            Leaderboard
-                        </h2>
-                        {leaderboard}
-                    </section>
-                    <PredictionCallout tournamentSlug={tournament.slug} />
-                </div>
+                <>
+                    <Link
+                        href={`/tournament/${tournament.slug}/settings`}
+                        className="self-start rounded-lg border border-inverse-on-surface px-5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                        Joining settings and invitations
+                    </Link>
+                    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                        <section className="border border-inverse-on-surface rounded-lg p-8 min-w-0 overflow-x-auto">
+                            <h2 className="text-2xl font-bold text-on-surface mb-4">
+                                Leaderboard
+                            </h2>
+                            {leaderboard}
+                        </section>
+                        <PredictionCallout tournamentSlug={tournament.slug} />
+                    </div>
+                </>
             ) : (
                 <TournamentAccessNotice tournament={tournament} />
             )}

@@ -110,24 +110,50 @@ See [BET-004](docs/bets/BET-004.md) and its
 
 The tournament feature has deliberately separate public surfaces:
 
-- `contracts/v1` exports client-safe schemas/types; `actions/v1` exports the
+- `contracts/v2` exports active client-safe schemas/types; `actions/v2` exports
   versioned Server Actions. Results distinguish safe failures from successful data.
-- `server.ts` is server-only and exposes v1 page reads plus participation/metadata
+- `server.ts` is server-only and exposes v2 page reads plus participation/metadata
   integration helpers. Sessions are resolved at this boundary, never from input IDs.
 - `ui.ts` is a server-only presentation entry for thin route composition. The
   creation form uses React Hook Form/Zod; successful submission refreshes the
   viewer-scoped list and navigates to detail. Failed submissions retain values.
-- `schema.ts` exposes connection-free tournament/membership tables and types.
+- `schema.ts` exposes connection-free tournament/membership/invitation tables and types.
   `testing.ts` is a test-only fixture seam for real guarded in-memory persistence.
 
 Only feature-owned unit tests may import tournament internals. Integration tests
 verify outside consumers use the public surfaces, follow aliases/reexports, and
 reject transitive client-to-server imports. Static UI markup and submission-workflow
 tests supplement server/persistence checks; they are not browser interaction tests.
-Query keys include `v1` and viewer identity; provider session isolation is retained.
+Query keys include `v2` and viewer identity; provider session isolation is retained.
 
-Existing open/idempotent joining is unchanged, and creators must join separately.
-Invites/settings remain Stage 5. Tournament dates display in `Europe/Bratislava`:
+Stage 5 adds joining settings and invitations; see [BET-005](docs/bets/BET-005.md)
+and its [approved design](docs/bets/BET-005-design.md). Existing tournaments remain
+open after migration. New tournaments default to invite-only (with an open choice),
+and creation atomically enrolls the creator. Every participant can change joining
+mode and create/copy/replace/revoke invitations in `/tournament/[slug]/settings`.
+There is one reusable link per tournament, valid for one hour. Replacing/revoking
+it or changing joining mode invalidates it without removing existing participants.
+
+Invite-only tournaments are absent from nonparticipant lists and ordinary detail
+reads. `/invite/[token]` exposes only basic preview metadata for a valid link.
+Google sign-in returns there without enrolling the visitor; joining requires an
+explicit confirmation and a fresh server-side validity check. Links expire exactly
+at their deadline. Open admission is separate: an invalidated invite cannot fall
+back to open admission after a mode change. The URL namespace preserves the legal
+tournament slug `invite` and all its subpages.
+
+The recoverable bearer token is stored server-side so participants can copy an
+existing link. Protect database/backup access and review hosting URL-log retention
+before deployment. The app does not log tokens; invitation pages are dynamic,
+noindex/nofollow and no-referrer. Expiry labels are snapshots, never admission authority.
+
+Deprecated v1 reads/direct joining retain their old wire shapes but enforce the
+current visibility/admission rules. V1 creation returns a safe refresh-required
+failure and never writes; active callers use v2. These compatibility adapters are
+for Stage 10 removal, not permission to deploy old application code against the
+new schema. No HTTP API or dependency was added.
+
+Tournament dates display in `Europe/Bratislava`:
 local text remains local wall-clock text, date-only values mean local midnight,
 and explicit offsets are honored. Invalid text has an unavailable state. This
 presentation policy does not convert stored values or resolve naive DST times.
@@ -146,7 +172,7 @@ Temporary compatibility bridges retain one canonical implementation:
 
 Remove these facades only after migrating callers and checking import/call graphs
 in Stage 10. The obsolete unversioned tournament actions are removed; new callers
-must use v1. `@/features/*` and `@/shared/*` point into `src`; `@/*` retains its root
+must use v2. `@/features/*` and `@/shared/*` point into `src`; `@/*` retains its root
 meaning for legacy consumers. The complete root `app` tree is no longer active.
 
 If an existing checkout has stale Next-generated types pointing at `app/`, preserve
@@ -155,6 +181,21 @@ through the normal Next tooling with deliberately selected safe configuration.
 A clean checkout and the isolated production build do not have this stale cache.
 
 ## Migration workflow
+
+Stage 5 adds `0002_tournament_invitations`. Its generated tournament rebuild was
+replaced, before first application, with the reviewed additive column/check under
+[ADR-018](docs/adr/ADR-018.md). It does not drop existing tables, disable foreign
+keys, or replace existing indexes. Migration tests cover fresh installation and
+legacy/0001 upgrades; the protected local/production databases are still at the
+previous verified state until separately authorized migration. Do not apply 0002
+merely because its code and isolated tests exist.
+
+Invitation verification includes guarded SQL write ordering, exact expiry,
+revocation/rotation, membership/stat preservation, action/session boundaries,
+fixed sign-in return paths, route precedence, static markup, and clipboard fallback.
+Live Google sign-in return, browser end-to-end/accessibility/visual checks, remote
+multi-connection behavior, and real deployment remain unverified; perform those
+in a suitable private environment before release. Static markup is not a browser test.
 
 SQL migrations, journal, and snapshots live in `drizzle/` and are versioned together.
 Use the existing Drizzle CLI, not schema push or a custom runner:

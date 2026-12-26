@@ -4,4 +4,5 @@ export type TournamentFixtureInput = {
     db: Database;
     userId: string | null;
     now: () => Date;
+    generateToken?: () => string;
 };

@@ -10,6 +10,8 @@ responsive desktop and mobile layouts, dark mode, and accessible interactions.
 - Every signed-in user can create a tournament.
 - Tournament settings determine whether joining is open or requires an invite
   link. Enforce the selected joining policy on the server.
+- Every participant can manage joining settings and invitations. Creating a new
+  tournament automatically enrolls its creator without exclusive privileges.
 - Every tournament participant can manage its matches and enter results; these
   capabilities are not restricted to the tournament creator.
 - Matches and results are entered manually. TheSportsDB is deprecated; do not
@@ -120,8 +122,8 @@ tests/
 - Authenticate mutations and enforce their authorization on the server. An
   authenticated user is not automatically a participant in every tournament.
 - Validate invite links server-side and enforce invite-only joining independently
-  of what navigation or client controls display. Resolve unspecified invite
-  expiry, revocation, and visibility rules when implementing that behavior.
+  of what navigation or client controls display. Follow ADR-015/016 and README's
+  invitation policy when changing expiry, revocation, visibility, or joining.
 - Apply prediction visibility rules before serializing server responses or
   rendering client props. Do not send hidden predictions to the browser.
 - Keep session handling, OAuth credentials, database tokens, and cron
@@ -202,19 +204,21 @@ tests/
 
 This document defines the agreed target, not a claim that every tool, layout, or
 feature is already implemented. The router now lives in `src/app`; the tournament
-pilot owns its UI, rules, persistence, and v1 interface in
+pilot owns its UI, rules, persistence, and active v2 interface in
 `src/features/tournaments`. Pilot-required shared modules live in `src/shared`,
 while other workflows remain in root-level `components/`, `backend/`, `db/`, and
 `lib/` behind explicit compatibility bridges. See README's tournament boundaries
 section before changing those bridges. Stages 1–3 established Bun tooling, guarded
 access/privacy tests, tracked Drizzle history, local-only migration verification,
-and validated server configuration. Check the roadmap for Stage 4 review and
-human acceptance.
+and validated server configuration. Stage 5 adds settings, one-hour invitations,
+private discovery, and atomic creator enrollment; check the roadmap for review
+and human acceptance. V1 reads/joining remain guarded compatibility adapters;
+v1 creation is retired. See README before applying the new 0002 migration.
 The existing local and production Turso databases were adopted and migrated on
 2026-12-22; see README's migration workflow for the verified state. For any other
 existing, unadopted target, follow its target-specific backup/restore and baseline
 adoption procedure before the first migration. React Hook Form/Zod and explicit
-v1 contracts are implemented only for the tournament pilot; comprehensive
+versioned contracts are implemented only for the tournament pilot; comprehensive
 later-stage feature coverage and migration of other slices remain outstanding.
 
 Inspect the repository and available scripts before choosing commands. Migrate

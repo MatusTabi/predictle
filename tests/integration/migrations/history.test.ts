@@ -6,13 +6,13 @@ import {
     generateSQLiteMigration,
     type DrizzleSQLiteSnapshotJSON,
 } from 'drizzle-kit/api';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as schema from '../../../db/schema';
 import journal from '../../../drizzle/meta/_journal.json';
-import latestSnapshot from '../../../drizzle/meta/0001_snapshot.json';
+import latestSnapshot from '../../../drizzle/meta/0002_snapshot.json';
 import { createTestDatabase } from '../../support/database';
 import { seedFixture } from '../../support/fixtures';
 import {
@@ -129,7 +129,18 @@ describe('local-only committed migration history', () => {
 
             await migrate(fixture.db, { migrationsFolder });
 
-            expect(await readFixtureRows(fixture)).toEqual(before);
+            expect(await readFixtureRows(fixture)).toEqual(
+                before.map((table) => ({
+                    ...table,
+                    rows:
+                        table.table === 'tournament'
+                            ? table.rows.map((row) => ({
+                                  ...row,
+                                  joining_mode: 'open',
+                              }))
+                            : table.rows,
+                })),
+            );
             expect(
                 (await fixture.client.execute('PRAGMA foreign_key_check')).rows,
             ).toHaveLength(0);
@@ -344,5 +355,143 @@ describe('local-only committed migration history', () => {
         expect(await generateSQLiteMigration(committed, first)).toEqual([]);
         expect(await generateSQLiteMigration(first, second)).toEqual([]);
         expect(first.tables).toEqual(second.tables);
+    });
+
+    test('0002 is additive and mode/invitation constraints work after a fresh install', async () => {
+        const sql = await readFile(
+            join(migrationsFolder, '0002_tournament_invitations.sql'),
+            'utf8',
+        );
+
+        expect(sql).not.toMatch(
+            /DROP\s+TABLE|foreign_keys\s*=\s*OFF|__new_tournament|INSERT\s+INTO\s+.*SELECT|CREATE\s+UNIQUE\s+INDEX\s+`tournament_slug_unique`/i,
+        );
+        const fixture = await createMigrationDatabase();
+
+        try {
+            await migrate(fixture.db, { migrationsFolder });
+            await seedLegacyRecords(fixture);
+            expect(
+                (
+                    await fixture.client.execute(
+                        'SELECT joining_mode FROM tournament',
+                    )
+                ).rows[0]?.joining_mode,
+            ).toBe('open');
+            await expect(
+                fixture.client.execute(
+                    "UPDATE tournament SET joining_mode = 'invalid'",
+                ),
+            ).rejects.toThrow();
+            await expect(
+                fixture.client.execute(
+                    'UPDATE tournament SET joining_mode = NULL',
+                ),
+            ).rejects.toThrow();
+            await fixture.client.execute(
+                "UPDATE tournament SET joining_mode = 'invite-only'",
+            );
+            await fixture.db.insert(schema.tournamentInvite).values({
+                tournamentId: 'cup',
+                token: 'a'.repeat(64),
+                issuedAt: 1,
+                expiresAt: 2,
+            });
+            await expect(
+                fixture.db.insert(schema.tournamentInvite).values({
+                    tournamentId: 'cup',
+                    token: 'b'.repeat(64),
+                    issuedAt: 1,
+                    expiresAt: 2,
+                }),
+            ).rejects.toThrow();
+            await expect(
+                fixture.db.insert(schema.tournamentInvite).values({
+                    tournamentId: 'missing',
+                    token: 'b'.repeat(64),
+                    issuedAt: 1,
+                    expiresAt: 2,
+                }),
+            ).rejects.toThrow();
+            await fixture.client.execute('DELETE FROM tournament_invite');
+            await expect(
+                fixture.db.insert(schema.tournamentInvite).values({
+                    tournamentId: 'cup',
+                    token: 'a'.repeat(64),
+                    issuedAt: 2,
+                    expiresAt: 2,
+                }),
+            ).rejects.toThrow();
+            expect(
+                (await fixture.client.execute('PRAGMA foreign_key_check')).rows,
+            ).toHaveLength(0);
+        } finally {
+            fixture.close();
+        }
+    });
+
+    test('0001 to 0002 upgrade preserves every old value, default and relationship', async () => {
+        const fixture = await createMigrationDatabase();
+        const directory = await mkdtemp(
+            join('/tmp/opencode', 'predictle-current-upgrade-'),
+        );
+
+        try {
+            await cp(migrationsFolder, directory, { recursive: true });
+            await writeFile(
+                join(directory, 'meta/_journal.json'),
+                JSON.stringify({
+                    ...journal,
+                    entries: journal.entries.slice(0, 2),
+                }),
+            );
+            await migrate(fixture.db, { migrationsFolder: directory });
+            await seedLegacyRecords(fixture);
+            const before = await readFixtureRows(fixture);
+
+            await migrate(fixture.db, { migrationsFolder });
+            expect(await readFixtureRows(fixture)).toEqual(
+                before.map((table) => ({
+                    ...table,
+                    rows:
+                        table.table === 'tournament'
+                            ? table.rows.map((row) => ({
+                                  ...row,
+                                  joining_mode: 'open',
+                              }))
+                            : table.rows,
+                })),
+            );
+            await expect(
+                fixture.client.execute(
+                    "UPDATE tournament SET joining_mode = 'invalid'",
+                ),
+            ).rejects.toThrow();
+            expect(
+                (
+                    await fixture.client.execute(
+                        'SELECT * FROM tournament_invite',
+                    )
+                ).rows,
+            ).toHaveLength(0);
+            expect(
+                (await fixture.client.execute('PRAGMA foreign_key_check')).rows,
+            ).toHaveLength(0);
+            expect(
+                (await fixture.client.execute('PRAGMA integrity_check')).rows[0]
+                    ?.integrity_check,
+            ).toBe('ok');
+            await migrate(fixture.db, { migrationsFolder });
+            expect(
+                (
+                    await fixture.client.execute(
+                        'SELECT * FROM __drizzle_migrations',
+                    )
+                ).rows,
+            ).toHaveLength(3);
+        } finally {
+            fixture.close();
+            await rm(directory, { recursive: true, force: true });
+        }
     });
 });

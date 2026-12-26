@@ -1,16 +1,16 @@
 import type {
-    CreateTournamentV1Input,
-    TournamentDetailV1,
-    TournamentResultV1,
-} from '../contracts/v1.types';
+    CreateTournamentV2Input,
+    TournamentDetailV2,
+    TournamentResultV2,
+} from '../contracts/v2.types';
 import type { CreateSubmissionDependencies } from './create-submission.types';
 
 /** Creation form event workflow; contains no React, session or database state. */
 export const submitTournamentForm = async (
-    input: CreateTournamentV1Input,
+    input: CreateTournamentV2Input,
     dependencies: CreateSubmissionDependencies,
 ) => {
-    let result: TournamentResultV1<TournamentDetailV1>;
+    let result: TournamentResultV2<TournamentDetailV2>;
 
     try {
         result = await dependencies.create(input);
@@ -23,7 +23,12 @@ export const submitTournamentForm = async (
     }
 
     if (!result.ok) {
-        for (const field of ['name', 'category', 'startDate'] as const) {
+        for (const field of [
+            'name',
+            'category',
+            'startDate',
+            'joiningMode',
+        ] as const) {
             const message = result.fieldErrors?.[field];
 
             if (message) {

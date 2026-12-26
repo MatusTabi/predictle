@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { submitTournamentForm } from '@/features/tournaments/ui/create-submission';
 import type { CreateSubmissionDependencies } from '@/features/tournaments/ui/create-submission.types';
-import type { TournamentDetailV1 } from '@/features/tournaments/contracts/v1';
+import type { TournamentDetailV2 } from '@/features/tournaments/contracts/v2';
 
 const input = {
     name: 'New Cup',
@@ -41,7 +41,7 @@ test('server field errors preserve form state without invalidation or navigation
     expect(input.name).toBe('New Cup');
 });
 
-const created: TournamentDetailV1 = {
+const created: TournamentDetailV2 = {
     id: 'new',
     slug: 'new-cup',
     title: 'New Cup',
@@ -49,7 +49,8 @@ const created: TournamentDetailV1 = {
     startDate: input.startDate,
     isLive: false,
     startStatus: 'upcoming',
-    players: 0,
+    players: 1,
+    joiningMode: 'invite-only',
 };
 
 const dependenciesFor = (

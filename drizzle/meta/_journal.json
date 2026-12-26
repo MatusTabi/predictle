@@ -15,6 +15,13 @@
       "when": 1797887823896,
       "tag": "0001_prediction_created_at",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798298213848,
+      "tag": "0002_tournament_invitations",
+      "breakpoints": true
     }
   ]
 }
