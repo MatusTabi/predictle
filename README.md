@@ -84,14 +84,21 @@ rollback on failed migrations. Live OAuth/browser transitions, DST disambiguatio
 and file/remote migration behavior remain outside this coverage.
 
 CI builds its secret-free checkout with an in-memory database URL and dummy auth
-settings. For local verification, use a disposable checkout without local environment
-files or databases, and the same dummy settings from CI. Do not run verification
-against the protected application configuration. The build needs network access for
-the existing Google fonts. No deployment occurs.
+settings. Ordinary local `bun run build` also works with a valid `file:` database
+URL in `.env`: during Next's production-build phase only, database configuration
+maps that target to isolated memory before client creation. The file is not opened,
+no records are copied, and `.env` is unchanged. Other configuration validation,
+including auth requirements, still applies. Agent verification uses a disposable
+checkout with synthetic configuration, never the application's private environment
+or databases. The build needs network access for the existing Google fonts.
+No deployment occurs.
 
 Memory database configuration is allowed only during Next's production-build phase,
-not production runtime. Deployed runtime needs a secure `libsql:`/HTTPS URL and a
-token. Arbitrary local files are rejected for production verification builds.
+whether selected explicitly or derived from a validated local file URL. Malformed
+URLs and local database tokens are still rejected before isolation. `bun run dev`
+continues using the configured local file. Production runtime (`bun run start`)
+still rejects file/memory targets and needs a secure `libsql:`/HTTPS URL and token;
+remote build targets are not silently replaced.
 
 ## Tournament pilot and compatibility boundaries
 
