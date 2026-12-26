@@ -1,40 +1,15 @@
+import 'server-only';
+
+import { matchRepository } from '../matches/repository';
 import { incrementParticipantTotalPredictions } from '../leaderboard/repository';
-import { getById } from '../matches/repository';
-import {
-    createPrediction,
-    getPredictionByUserAndMatch,
-    updatePrediction,
-} from './repository';
-import { PredictionRequestDTO } from './types';
+import { requireParticipant } from '@/features/tournaments/server';
+import { createPredictionOperations } from './operations';
+import { predictionRepository } from './repository';
 
-export const submitPrediction = async (prediction: PredictionRequestDTO) => {
-    const match = await getById(prediction.matchId);
-
-    if (!match) {
-        throw new Error('Match not found');
-    }
-
-    const matchStartDate = new Date(`${match.date}T${match.time}`);
-
-    if (matchStartDate <= new Date()) {
-        throw new Error('Match has already started');
-    }
-
-    const existingPrediction = await getPredictionByUserAndMatch(
-        prediction.userId,
-        prediction.matchId,
-    );
-
-    const savedPrediction = existingPrediction
-        ? await updatePrediction(prediction)
-        : await createPrediction(prediction);
-
-    if (!existingPrediction) {
-        await incrementParticipantTotalPredictions(
-            prediction.userId,
-            match.tournamentId ?? undefined,
-        );
-    }
-
-    return savedPrediction;
-};
+export const { submitPrediction } = createPredictionOperations({
+    repository: predictionRepository,
+    getMatch: matchRepository.getById,
+    requireParticipant,
+    incrementCount: incrementParticipantTotalPredictions,
+    now: () => new Date(),
+});

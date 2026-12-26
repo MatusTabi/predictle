@@ -1,29 +1,15 @@
+import 'server-only';
+
 import { db, matches, predictions, tournamentParticipant } from '@/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
-
-type ParticipantStats = {
-    correctWinners: number;
-    correctScores: number;
-    points: number;
-};
+import { calculatePredictionAward } from './rules';
+import type { ParticipantStats } from './scoring.types';
 
 const emptyStats = (): ParticipantStats => ({
     correctWinners: 0,
     correctScores: 0,
     points: 0,
 });
-
-const getMatchResult = (homeScore: number, awayScore: number) => {
-    if (homeScore > awayScore) {
-        return 'home';
-    }
-
-    if (homeScore < awayScore) {
-        return 'away';
-    }
-
-    return 'draw';
-};
 
 export const scoreFinishedTournamentMatches = async () => {
     return await db.transaction(async (tx) => {
@@ -60,19 +46,17 @@ export const scoreFinishedTournamentMatches = async () => {
             const key = `${row.tournamentId}:${row.userId}`;
             const stats = statsByParticipant.get(key) ?? emptyStats();
 
-            if (
-                row.homePrediction === row.homeScore &&
-                row.awayPrediction === row.awayScore
-            ) {
-                stats.correctScores += 1;
-                stats.points += 3;
-            } else if (
-                getMatchResult(row.homePrediction, row.awayPrediction) ===
-                getMatchResult(row.homeScore, row.awayScore)
-            ) {
-                stats.correctWinners += 1;
-                stats.points += 1;
-            }
+            const award = calculatePredictionAward(
+                {
+                    homeScore: row.homePrediction,
+                    awayScore: row.awayPrediction,
+                },
+                { homeScore: row.homeScore, awayScore: row.awayScore },
+            );
+
+            stats.correctScores += award.correctScores;
+            stats.correctWinners += award.correctWinners;
+            stats.points += award.points;
 
             statsByParticipant.set(key, stats);
         }

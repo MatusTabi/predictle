@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { db, users } from '@/db';
 import { eq } from 'drizzle-orm';
 

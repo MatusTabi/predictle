@@ -4,5 +4,5 @@ export const incrementParticipantTotalPredictions = async (
     userId: string,
     tournamentId: string,
 ): Promise<void> => {
-    return await incrementTotalPredictions(userId, tournamentId);
+    await incrementTotalPredictions(userId, tournamentId);
 };
