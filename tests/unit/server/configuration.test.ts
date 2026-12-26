@@ -143,7 +143,6 @@ describe('database configuration without connections', () => {
             { ...build, NODE_ENV: 'test' },
             { ...build, NODE_ENV: 'development' },
             { ...build, DATABASE_AUTH_TOKEN: 'dummy-token' },
-            { ...build, DATABASE_URL: 'file:local.db' },
             { ...build, DATABASE_URL: ':memory:' },
         ];
 
@@ -154,11 +153,106 @@ describe('database configuration without connections', () => {
         }
     });
 
+    test('a valid local file configuration builds against memory without changing its input', () => {
+        const environment = Object.freeze({
+            NODE_ENV: 'production',
+            NEXT_PHASE: 'phase-production-build',
+            DATABASE_URL: 'file:local.db',
+        });
+
+        expect(parseDatabaseConfiguration(environment)).toEqual({
+            url: 'file::memory:',
+            authToken: undefined,
+        });
+        expect(environment.DATABASE_URL).toBe('file:local.db');
+    });
+
+    test.each(['file:local.db', 'file:/tmp/example.db', 'FILE:local.db'])(
+        'build-only isolation accepts validated local target %s',
+        (DATABASE_URL) => {
+            expect(
+                parseDatabaseConfiguration({
+                    NODE_ENV: 'production',
+                    NEXT_PHASE: 'phase-production-build',
+                    DATABASE_URL,
+                }),
+            ).toEqual({ url: 'file::memory:', authToken: undefined });
+        },
+    );
+
+    test.each([
+        'file:',
+        'file:/',
+        'file:bad%escape',
+        'file://other-host/local.db',
+        'file:local.db?mode=memory',
+        'file:local.db#fragment',
+        'file:/%3Amemory%3A',
+        ' file:local.db',
+        'file:\nlocal.db',
+    ])(
+        'build isolation does not hide malformed local target %s',
+        (DATABASE_URL) => {
+            expect(() =>
+                parseDatabaseConfiguration({
+                    NODE_ENV: 'production',
+                    NEXT_PHASE: 'phase-production-build',
+                    DATABASE_URL,
+                }),
+            ).toThrow('DATABASE_URL');
+        },
+    );
+
+    test('a build still requires an explicit URL and rejects local database tokens', () => {
+        const build = {
+            NODE_ENV: 'production',
+            NEXT_PHASE: 'phase-production-build',
+        };
+
+        expect(() => parseDatabaseConfiguration(build)).toThrow('DATABASE_URL');
+        expect(() =>
+            parseDatabaseConfiguration({
+                ...build,
+                DATABASE_URL: 'file:local.db',
+                DATABASE_AUTH_TOKEN: 'dummy-token',
+            }),
+        ).toThrow('DATABASE_AUTH_TOKEN');
+    });
+
+    test('development and remote build targets are not silently replaced', () => {
+        expect(
+            parseDatabaseConfiguration({
+                NODE_ENV: 'development',
+                NEXT_PHASE: 'phase-production-build',
+                DATABASE_URL: 'file:local.db',
+            }),
+        ).toEqual({ url: 'file:local.db', authToken: undefined });
+        expect(
+            parseDatabaseConfiguration({
+                NODE_ENV: 'production',
+                NEXT_PHASE: 'phase-production-build',
+                DATABASE_URL: 'libsql://database.example.invalid',
+                DATABASE_AUTH_TOKEN: 'dummy-token',
+            }),
+        ).toEqual({
+            url: 'libsql://database.example.invalid',
+            authToken: 'dummy-token',
+        });
+    });
+
     test('runtime deployment rejects file databases', () => {
         expect(() =>
             parseDatabaseConfiguration({
                 NODE_ENV: 'production',
                 DATABASE_URL: 'file:development.db',
+            }),
+        ).toThrow('DATABASE_URL');
+
+        expect(() =>
+            parseDatabaseConfiguration({
+                NODE_ENV: 'production',
+                NEXT_PHASE: 'phase-production-server',
+                DATABASE_URL: 'file:local.db',
             }),
         ).toThrow('DATABASE_URL');
     });

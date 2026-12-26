@@ -9,6 +9,10 @@ const nonblank = z.string().refine((value) => value.trim().length > 0);
 
 const runtime = z.enum(['development', 'production', 'test']).optional();
 
+const isProductionBuild = (environment: Environment) =>
+    environment.NODE_ENV === 'production' &&
+    environment.NEXT_PHASE === 'phase-production-build';
+
 const databaseSchema = z
     .object({
         NODE_ENV: runtime,
@@ -27,9 +31,7 @@ const databaseSchema = z
 
         const url = environment.DATABASE_URL;
         const token = environment.DATABASE_AUTH_TOKEN;
-        const build =
-            environment.NODE_ENV === 'production' &&
-            environment.NEXT_PHASE === 'phase-production-build';
+        const build = isProductionBuild(environment);
 
         if (url === 'file::memory:') {
             if (!build) {
@@ -80,7 +82,7 @@ const databaseSchema = z
             }
 
             if (
-                environment.NODE_ENV === 'production' ||
+                (environment.NODE_ENV === 'production' && !build) ||
                 !url.slice('file:'.length).replaceAll('/', '').trim() ||
                 parsed.hostname ||
                 parsed.search ||
@@ -168,6 +170,15 @@ export const parseDatabaseConfiguration = (
     environment: Environment,
 ): DatabaseConfiguration => {
     const parsed = validate(databaseSchema, environment);
+
+    // Validate the configured target first, then isolate build-time imports from
+    // local files. Development and production runtime keep their existing rules.
+    if (
+        isProductionBuild(parsed) &&
+        new URL(parsed.DATABASE_URL).protocol === 'file:'
+    ) {
+        return { url: 'file::memory:', authToken: undefined };
+    }
 
     return {
         url: parsed.DATABASE_URL,
