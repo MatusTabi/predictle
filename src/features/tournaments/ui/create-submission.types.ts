@@ -3,6 +3,7 @@ import type {
     TournamentDetailV2,
     TournamentResultV2,
 } from '../contracts/v2.types';
+import type { Notify } from '@/shared/ui/toast.types';
 
 export type CreateSubmissionDependencies = {
     create: (
@@ -13,4 +14,5 @@ export type CreateSubmissionDependencies = {
     invalidate: () => Promise<unknown>;
     navigate: (url: string) => void;
     refresh: () => void;
+    notify?: Notify;
 };

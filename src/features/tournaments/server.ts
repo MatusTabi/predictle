@@ -54,6 +54,9 @@ export const getTournamentParticipantsV2 = async (
 export const getTournamentSettingsV2 = async (tournamentId: string) =>
     (await getTournamentFeature()).v2.getSettingsV2({ tournamentId });
 
+export const getTournamentSettingsV3 = async (tournamentId: string) =>
+    (await getTournamentFeature()).v3.getSettingsV3({ tournamentId });
+
 export const getInvitationPageV2 = async (token: string) => {
     const feature = await getTournamentFeature();
     const tournament = await feature.v2.previewInvitationV2({ token });

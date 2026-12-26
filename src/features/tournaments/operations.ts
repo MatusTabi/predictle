@@ -286,32 +286,6 @@ export const createTournamentOperations = ({
             return invitation;
         },
 
-        revokeInvitation: async (input: unknown) => {
-            const viewerId = requireUser();
-            const parsed = tournamentReferenceSchema.safeParse(input);
-
-            if (!parsed.success) {
-                throw new TournamentError(
-                    'INVALID_INPUT',
-                    'Invalid tournament identifier.',
-                );
-            }
-
-            if (
-                !(await repository.revokeInvitation(
-                    viewerId,
-                    parsed.data.tournamentId,
-                ))
-            ) {
-                throw new TournamentError(
-                    'FORBIDDEN',
-                    'Only participants can manage this tournament.',
-                );
-            }
-
-            return { success: true };
-        },
-
         previewInvitation: async (input: unknown) => {
             const parsed = invitationReferenceSchema.safeParse(input);
 

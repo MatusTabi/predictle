@@ -28,7 +28,7 @@ const MatchCard = ({ match }: MatchCardProps) => {
     const [awayPrediction, setAwayPrediction] = useState(
         match.userPrediction?.awayScore.toString() ?? '',
     );
-    const { mutate, isPending, isError } = useSubmitPredictionMutation();
+    const { mutate, isPending } = useSubmitPredictionMutation();
 
     const hasStarted = currentMatch.hasStarted;
     const isLive = currentMatch.isLive;
@@ -121,12 +121,6 @@ const MatchCard = ({ match }: MatchCardProps) => {
                 )}
             </div>
             {/* <h1 className="font-semibold text-lg">Group A</h1> */}
-            {isError && (
-                <p role="alert" className="mb-4">
-                    Unable to save your prediction. The match may have started;
-                    refresh and try again.
-                </p>
-            )}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full">
                 <span className="justify-self-end text-right">
                     {currentMatch.homeTeam}

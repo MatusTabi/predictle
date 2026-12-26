@@ -4,12 +4,16 @@ import { Users } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { useJoinTournamentMutation } from './mutation';
 import { signIn, useSession } from 'next-auth/react';
+import { useToast } from '@/shared/ui/toast';
 
 import type { TournamentCardProps } from './tournament-ui.types';
 
 const TournamentCard = ({ tournament }: TournamentCardProps) => {
     const joinTournamentMutation = useJoinTournamentMutation();
+
     const { status } = useSession();
+
+    const notify = useToast();
 
     return (
         <div className="flex min-h-64 w-full flex-col justify-center gap-2 rounded-lg border border-inverse-on-surface p-5 sm:p-8 md:h-64 md:w-80 md:shrink-0">
@@ -47,7 +51,12 @@ const TournamentCard = ({ tournament }: TournamentCardProps) => {
                     if (status !== 'authenticated') {
                         void signIn('google', {
                             callbackUrl: `/tournament/${tournament.slug}`,
-                        });
+                        }).catch(() =>
+                            notify({
+                                title: 'Unable to start sign-in. Please try again.',
+                                variant: 'error',
+                            }),
+                        );
 
                         return;
                     }
@@ -61,9 +70,6 @@ const TournamentCard = ({ tournament }: TournamentCardProps) => {
                       ? 'Join tournament'
                       : 'Sign in to join'}
             </Button>
-            {joinTournamentMutation.isError && (
-                <p role="alert">Unable to join. Please try again.</p>
-            )}
         </div>
     );
 };

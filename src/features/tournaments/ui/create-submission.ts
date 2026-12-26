@@ -15,9 +15,11 @@ export const submitTournamentForm = async (
     try {
         result = await dependencies.create(input);
     } catch {
-        dependencies.rootError(
-            'Unable to create the tournament. Please try again.',
-        );
+        const message =
+            'Unable to confirm tournament creation. Refresh before retrying.';
+
+        dependencies.rootError(message);
+        dependencies.notify?.({ title: message, variant: 'error' });
 
         return;
     }
@@ -36,20 +38,37 @@ export const submitTournamentForm = async (
             }
         }
 
-        dependencies.rootError(result.message);
+        const message =
+            result.code === 'PERSISTENCE_ERROR'
+                ? 'Unable to confirm tournament creation. Refresh before retrying.'
+                : result.message;
+
+        dependencies.rootError(message);
+        dependencies.notify?.({ title: message, variant: 'error' });
 
         return;
     }
 
+    let refreshWarning = Boolean(result.refreshWarning);
+
     try {
         await dependencies.invalidate();
     } catch {
+        refreshWarning = true;
+
         // The write already succeeded. Do not invite a duplicate creation retry.
         dependencies.rootError(
             'Tournament created. The list could not refresh; opening the tournament.',
         );
     }
 
+    dependencies.notify?.({
+        title: 'Tournament created.',
+        description: refreshWarning
+            ? 'Some data could not refresh. Opening your tournament.'
+            : undefined,
+        variant: refreshWarning ? 'warning' : 'success',
+    });
     dependencies.navigate(`/tournament/${result.data.slug}`);
     dependencies.refresh();
 };

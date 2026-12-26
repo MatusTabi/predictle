@@ -1,31 +1,14 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { signIn } from '@/auth/auth';
 import { getTournamentFeature } from '../runtime';
-import { safeTournamentResultV2 } from '../boundary-v2';
+import {
+    retiredInvitationRevocation,
+    safeTournamentResultV2,
+} from '../boundary-v2';
+import { runTournamentMutation as mutate } from '../mutation';
 import { invitationReferenceSchema, invitationPath } from '../invitation.rules';
 import type { TournamentResultV2 } from '../contracts/v2.types';
-
-const mutate = async <T>(
-    operation: (
-        feature: Awaited<ReturnType<typeof getTournamentFeature>>,
-    ) => Promise<TournamentResultV2<T>>,
-): Promise<TournamentResultV2<T>> => {
-    const resolved = await safeTournamentResultV2(getTournamentFeature);
-
-    if (!resolved.ok) {
-        return resolved;
-    }
-
-    const result = await operation(resolved.data);
-
-    if (result.ok) {
-        revalidatePath('/tournament', 'layout');
-    }
-
-    return result;
-};
 
 export const getTournamentsV2 = async () => {
     const resolved = await safeTournamentResultV2(getTournamentFeature);
@@ -45,8 +28,12 @@ export const updateTournamentSettingsV2 = async (input: unknown) =>
 export const createInvitationV2 = async (input: unknown) =>
     mutate((feature) => feature.v2.createInvitationV2(input));
 
-export const revokeInvitationV2 = async (input: unknown) =>
-    mutate((feature) => feature.v2.revokeInvitationV2(input));
+/** @deprecated Standalone revocation is retired; old clients must refresh. */
+export const revokeInvitationV2 = async (input: unknown) => {
+    void input;
+
+    return retiredInvitationRevocation();
+};
 
 export const joinInvitationV2 = async (input: unknown) =>
     mutate((feature) => feature.v2.joinInvitationV2(input));

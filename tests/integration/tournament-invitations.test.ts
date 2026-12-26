@@ -114,16 +114,15 @@ test('only participants can manage settings or retrieve the existing token', asy
     const before = await fixture.snapshot();
 
     for (const user of [null, 'bob', 'outsider']) {
-        const boundary = fixture.asUser(user).tournaments.v2;
+        const boundary = fixture.asUser(user).tournaments.v3;
 
         for (const result of [
-            await boundary.getSettingsV2({ tournamentId: 'cup' }),
-            await boundary.updateSettingsV2({
+            await boundary.getSettingsV3({ tournamentId: 'cup' }),
+            await boundary.updateSettingsV3({
                 tournamentId: 'cup',
                 joiningMode: 'open',
             }),
-            await boundary.createInvitationV2({ tournamentId: 'cup' }),
-            await boundary.revokeInvitationV2({ tournamentId: 'cup' }),
+            await boundary.createInvitationV3({ tournamentId: 'cup' }),
         ]) {
             expect(result).toMatchObject({
                 ok: false,
@@ -208,12 +207,20 @@ test('reusable concurrent joining preserves unique membership IDs and statistics
                 .tournaments.getSettings({ tournamentId: 'cup' })
         ).invitation,
     ).toEqual(invitation);
-    await fixture
+    const reset = await fixture
         .asUser('bob')
-        .tournaments.revokeInvitation({ tournamentId: 'cup' });
+        .tournaments.v3.createInvitationV3({ tournamentId: 'cup' });
+
+    expect(reset.ok).toBe(true);
+
+    if (!reset.ok) {
+        throw new Error('Expected participant reset.');
+    }
+
+    expect(reset.data.token).not.toBe(invitation.token);
     expect(
         (await participant.getSettings({ tournamentId: 'cup' })).invitation,
-    ).toBeNull();
+    ).toEqual(reset.data);
 });
 
 test('server deadline accepts one millisecond before expiry and rejects exactly at and after it', async () => {
@@ -254,7 +261,7 @@ test('server deadline accepts one millisecond before expiry and rejects exactly 
     expect(await fixture.snapshot()).toEqual(before);
 });
 
-test('rotation and revocation immediately invalidate a previously successful preview', async () => {
+test('reset invalidates the old preview; retired revocation cannot delete the replacement', async () => {
     const participant = await privateCup();
     const old = await participant.createInvitation({ tournamentId: 'cup' });
     const visitor = fixture.asUser('bob').tournaments;
@@ -272,8 +279,27 @@ test('rotation and revocation immediately invalidate a previously successful pre
             token: old.token,
         }),
     ).toMatchObject({ ok: false });
-    await participant.revokeInvitation({ tournamentId: 'cup' });
-    await participant.revokeInvitation({ tournamentId: 'cup' });
+    const before = await fixture.snapshot();
+
+    for (const user of [null, 'alice', 'bob', 'outsider']) {
+        expect(
+            await fixture
+                .asUser(user)
+                .tournaments.v2.revokeInvitationV2({ tournamentId: 'cup' }),
+        ).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    }
+
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(
+        await visitor.previewInvitation({ token: current.token }),
+    ).not.toBeNull();
+    expect(participant.v3).not.toHaveProperty('revokeInvitationV3');
+    expect(participant).not.toHaveProperty('revokeInvitation');
+
+    await participant.v3.updateSettingsV3({
+        tournamentId: 'cup',
+        joiningMode: 'open',
+    });
     expect(
         await visitor.previewInvitation({ token: current.token }),
     ).toBeNull();
@@ -465,7 +491,7 @@ test('concurrent issue and mode-change cannot leave an invite for an open tourna
     expect(await fixture.db.select().from(tournamentInvite)).toHaveLength(0);
 });
 
-test('concurrent admission and revocation follow the actual committed SQL write order', async () => {
+test('concurrent admission and mode invalidation follow the actual committed SQL write order', async () => {
     const participant = await privateCup();
     const invitation = await participant.createInvitation({
         tournamentId: 'cup',
@@ -478,7 +504,7 @@ test('concurrent admission and revocation follow the actual committed SQL write 
         "CREATE TRIGGER record_join AFTER INSERT ON tournament_participant WHEN NEW.tournamentId='cup' BEGIN INSERT INTO synthetic_write_order(kind) VALUES ('join'); END",
     );
     await fixture.client.execute(
-        "CREATE TRIGGER record_revoke AFTER DELETE ON tournament_invite BEGIN INSERT INTO synthetic_write_order(kind) VALUES ('revoke'); END",
+        "CREATE TRIGGER record_invalidate AFTER DELETE ON tournament_invite BEGIN INSERT INTO synthetic_write_order(kind) VALUES ('invalidate'); END",
     );
 
     const [joined] = await Promise.all([
@@ -486,7 +512,10 @@ test('concurrent admission and revocation follow the actual committed SQL write 
             tournamentId: 'cup',
             token: invitation.token,
         }),
-        participant.revokeInvitation({ tournamentId: 'cup' }),
+        participant.v3.updateSettingsV3({
+            tournamentId: 'cup',
+            joiningMode: 'open',
+        }),
     ]);
     const events = (
         await fixture.client.execute(
@@ -495,7 +524,7 @@ test('concurrent admission and revocation follow the actual committed SQL write 
     ).rows.map((row) => row.kind);
 
     expect(joined.ok).toBe(events[0] === 'join');
-    expect(events).toEqual(joined.ok ? ['join', 'revoke'] : ['revoke']);
+    expect(events).toEqual(joined.ok ? ['join', 'invalidate'] : ['invalidate']);
     expect(await fixture.db.select().from(tournamentInvite)).toHaveLength(0);
     expect(
         await fixture.asUser('outsider').tournaments.v2.joinInvitationV2({

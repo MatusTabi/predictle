@@ -8,24 +8,23 @@ import { useSession } from 'next-auth/react';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
-import {
-    createInvitationV2,
-    revokeInvitationV2,
-    updateTournamentSettingsV2,
-} from '../actions/v2';
-import { invitationPath, tournamentSettingsV2Schema } from '../contracts/v2';
-import type { JoiningModeV2, TournamentResultV2 } from '../contracts/v2';
+import { useToast } from '@/shared/ui/toast';
+import { createInvitationV3, updateTournamentSettingsV3 } from '../actions/v3';
+import { tournamentSettingsV3Schema } from '../contracts/v3';
+import type {
+    TournamentSettingsV3Input,
+    TournamentResultV3,
+} from '../contracts/v3';
 import type { TournamentSettingsProps } from './tournament-ui.types';
-import { formatTournamentStart } from '../tournament.rules';
 import { tournamentsQueryKey } from './query-identity';
-import { copyInvitation } from './invitation-sharing';
+import { InvitationControls } from './invitation-controls';
 
 export const TournamentSettingsForm = ({
     tournament,
     settings,
 }: TournamentSettingsProps) => {
-    const form = useForm<{ tournamentId: string; joiningMode: JoiningModeV2 }>({
-        resolver: zodResolver(tournamentSettingsV2Schema),
+    const form = useForm<TournamentSettingsV3Input>({
+        resolver: zodResolver(tournamentSettingsV3Schema),
         defaultValues: {
             tournamentId: tournament.id,
             joiningMode: settings.joiningMode,
@@ -36,11 +35,9 @@ export const TournamentSettingsForm = ({
 
     const [busy, setBusy] = useState(false);
 
-    const [error, setError] = useState('');
+    const [joiningMode, setJoiningMode] = useState(settings.joiningMode);
 
-    const [message, setMessage] = useState('');
-
-    const [fallback, setFallback] = useState('');
+    const notify = useToast();
 
     const router = useRouter();
 
@@ -49,69 +46,79 @@ export const TournamentSettingsForm = ({
     const queryClient = useQueryClient();
 
     const run = async <T,>(
-        action: () => Promise<TournamentResultV2<T>>,
+        action: () => Promise<TournamentResultV3<T>>,
         success: (value: T) => void,
+        successMessage: string,
     ) => {
+        if (busy) {
+            return;
+        }
+
         setBusy(true);
-        setError('');
-        setMessage('');
-        setFallback('');
 
         try {
-            let result: TournamentResultV2<T>;
+            let result: TournamentResultV3<T>;
 
             try {
                 result = await action();
             } catch {
-                setError('Unable to save. Please try again.');
+                notify({
+                    title: 'Unable to confirm the change.',
+                    description: 'Refresh the page before retrying.',
+                    variant: 'error',
+                });
 
                 return;
             }
 
             if (!result.ok) {
-                setError(result.message);
+                notify({
+                    title:
+                        result.code === 'PERSISTENCE_ERROR'
+                            ? 'Unable to confirm the change. Refresh before retrying.'
+                            : result.message,
+                    variant: 'error',
+                });
 
                 return;
             }
 
             success(result.data);
-            setMessage('Saved.');
+
+            let refreshWarning = Boolean(result.refreshWarning);
 
             try {
-                await queryClient.invalidateQueries({
-                    queryKey: tournamentsQueryKey(session?.user?.id ?? null),
-                });
-            } catch {
-                setMessage(
-                    'Saved, but the list could not refresh. Refresh the page before making further changes.',
+                await queryClient.invalidateQueries(
+                    {
+                        queryKey: tournamentsQueryKey(
+                            session?.user?.id ?? null,
+                        ),
+                    },
+                    { throwOnError: true },
                 );
+            } catch {
+                refreshWarning = true;
             }
 
+            notify({
+                title: successMessage,
+                description: refreshWarning
+                    ? 'Saved, but some data could not refresh. Refresh the page before making further changes.'
+                    : undefined,
+                variant: refreshWarning ? 'warning' : 'success',
+            });
             router.refresh();
         } finally {
             setBusy(false);
         }
     };
 
-    const copy = async () => {
-        if (!invitation) {
-            return;
-        }
-
-        const result = await copyInvitation(
-            invitation.token,
-            window.location.origin,
-            (url) => navigator.clipboard.writeText(url),
+    const resetInvitation = () => {
+        void run(
+            () => createInvitationV3({ tournamentId: tournament.id }),
+            setInvitation,
+            invitation ? 'Invitation link reset.' : 'Invitation created.',
         );
-
-        if (result.copied) {
-            setMessage('Invitation copied.');
-            setError('');
-            setFallback('');
-        } else {
-            setFallback(result.url);
-            setError('Clipboard unavailable. Select and copy the link below.');
-        }
     };
 
     return (
@@ -131,12 +138,15 @@ export const TournamentSettingsForm = ({
                 aria-busy={busy}
                 onSubmit={form.handleSubmit((values) =>
                     run(
-                        () => updateTournamentSettingsV2(values),
+                        () => updateTournamentSettingsV3(values),
                         () => {
-                            if (values.joiningMode !== settings.joiningMode) {
+                            if (values.joiningMode !== joiningMode) {
                                 setInvitation(null);
                             }
+
+                            setJoiningMode(values.joiningMode);
                         },
+                        'Joining settings saved.',
                     ),
                 )}
                 className="flex flex-col gap-3 rounded-lg border border-inverse-on-surface p-5"
@@ -169,7 +179,7 @@ export const TournamentSettingsForm = ({
                     Save joining mode
                 </Button>
             </form>
-            {settings.joiningMode === 'invite-only' ? (
+            {joiningMode === 'invite-only' ? (
                 <section
                     aria-label="Invitations"
                     className="flex flex-col gap-4 rounded-lg border border-inverse-on-surface p-5"
@@ -181,63 +191,25 @@ export const TournamentSettingsForm = ({
                     </p>
                     {invitation ? (
                         <>
-                            <p className="break-all">
-                                {invitationPath(invitation.token)}
-                            </p>
-                            <p>
-                                Expires:{' '}
-                                {formatTournamentStart(
-                                    new Date(
-                                        invitation.expiresAt,
-                                    ).toISOString(),
-                                )}
-                                . Status is checked again when joining.
-                            </p>
-                            <Button
-                                disabled={busy}
-                                onClick={() => {
-                                    void copy();
-                                }}
-                                className="min-h-12 text-on-primary"
-                            >
-                                Copy invitation
-                            </Button>
-                            <Button
-                                disabled={busy}
-                                onClick={() => {
-                                    void run(
-                                        () =>
-                                            revokeInvitationV2({
-                                                tournamentId: tournament.id,
-                                            }),
-                                        () => setInvitation(null),
-                                    );
-                                }}
-                                className="min-h-12 text-on-primary"
-                            >
-                                Revoke invitation
-                            </Button>
+                            <InvitationControls
+                                invitation={invitation}
+                                busy={busy}
+                                onReset={resetInvitation}
+                            />
                         </>
                     ) : (
-                        <p>No active invitation at the last refresh.</p>
+                        <>
+                            <p>No active invitation at the last refresh.</p>
+                            <Button
+                                type="button"
+                                disabled={busy}
+                                onClick={resetInvitation}
+                                className="min-h-12 text-on-primary"
+                            >
+                                Create invitation
+                            </Button>
+                        </>
                     )}
-                    <Button
-                        disabled={busy}
-                        onClick={() => {
-                            void run(
-                                () =>
-                                    createInvitationV2({
-                                        tournamentId: tournament.id,
-                                    }),
-                                setInvitation,
-                            );
-                        }}
-                        className="min-h-12 text-on-primary"
-                    >
-                        {invitation
-                            ? 'Replace invitation'
-                            : 'Create invitation'}
-                    </Button>
                 </section>
             ) : (
                 <p>
@@ -246,23 +218,8 @@ export const TournamentSettingsForm = ({
                 </p>
             )}
             <p role="status" aria-live="polite">
-                {busy ? 'Saving…' : message}
+                {busy ? 'Saving…' : ''}
             </p>
-            {error && <p role="alert">{error}</p>}
-            {fallback && (
-                <>
-                    <label htmlFor="invitation-copy-fallback">
-                        Invitation link
-                    </label>
-                    <input
-                        id="invitation-copy-fallback"
-                        readOnly
-                        value={fallback}
-                        onFocus={(event) => event.currentTarget.select()}
-                        className="min-h-12 w-full rounded-lg border border-inverse-on-surface bg-surface p-3 text-on-surface"
-                    />
-                </>
-            )}
         </main>
     );
 };
