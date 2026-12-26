@@ -20,6 +20,7 @@ export const tournamentSummary = (
         isLive: startStatus === 'started',
         startStatus,
         players,
+        joiningMode: row.joiningMode,
     };
 };
 

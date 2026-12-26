@@ -3,12 +3,12 @@ import {
     getOwnedInitialData,
     tournamentsQueryKey,
 } from '@/features/tournaments/ui/query-identity';
-import type { TournamentInitialDataV1 as TournamentInitialData } from '@/features/tournaments/contracts/v1';
+import type { TournamentInitialDataV2 as TournamentInitialData } from '@/features/tournaments/contracts/v2';
 
 test('personalized tournament cache keys isolate users and signed-out sessions', () => {
     expect(tournamentsQueryKey('alice')).toEqual([
         'tournaments',
-        'v1',
+        'v2',
         'alice',
     ]);
     expect(tournamentsQueryKey('alice')).not.toEqual(

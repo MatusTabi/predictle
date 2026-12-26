@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { joinTournamentV1 } from '../actions/v1';
-import { unwrapTournamentResultV1 } from './action-result';
+import { joinTournamentV2 } from '../actions/v2';
+import { unwrapTournamentResultV2 } from './action-result';
 import { tournamentsQueryKey } from './query-identity';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -15,7 +15,7 @@ export const useJoinTournamentMutation = () => {
 
     return useMutation({
         mutationFn: async (tournamentId: string) =>
-            unwrapTournamentResultV1(await joinTournamentV1({ tournamentId })),
+            unwrapTournamentResultV2(await joinTournamentV2({ tournamentId })),
         onSuccess: async () => {
             await queryClient.invalidateQueries({
                 queryKey: tournamentsQueryKey(session?.user?.id ?? null),

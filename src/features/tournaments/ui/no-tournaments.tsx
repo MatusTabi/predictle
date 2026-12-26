@@ -10,7 +10,8 @@ const NoTournamentComponent = () => (
         </h1>
         <p className="py-4 text-center">
             Join a tournament to start predicting matches and climb the
-            leaderboard. Creating a tournament does not automatically join it.
+            leaderboard. Creating a tournament automatically joins you as its
+            first participant.
         </p>
         <Award className="absolute -top-2 right-2 h-32 w-32 -rotate-12 opacity-10 sm:right-12 sm:h-64 sm:w-64" />
         <Medal className="absolute -bottom-8 left-2 h-32 w-32 rotate-12 opacity-10 sm:left-24 sm:h-64 sm:w-64" />

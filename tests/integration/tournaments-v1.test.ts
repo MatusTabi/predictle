@@ -33,15 +33,7 @@ test('v1 authentication, field errors and not-found failures cannot write', asyn
         arbitrarySecret: 'synthetic-private-input',
     });
 
-    expect(invalid).toMatchObject({
-        ok: false,
-        code: 'INVALID_INPUT',
-        fieldErrors: {
-            name: 'Enter a tournament name.',
-            category: 'Enter a category.',
-            startDate: 'Enter a valid local date and time.',
-        },
-    });
+    expect(invalid).toMatchObject({ ok: false, code: 'FORBIDDEN' });
     expect(JSON.stringify(invalid)).not.toContain('synthetic-private-input');
     expect(
         await participant.joinTournamentV1({ tournamentId: 'missing' }),
@@ -52,15 +44,15 @@ test('v1 authentication, field errors and not-found failures cannot write', asyn
     expect(await fixture.snapshot()).toEqual(before);
 });
 
-test('v1 create normalizes fields and slugs and keeps the creator outside the tournament', async () => {
+test('v2 create normalizes fields and slugs and enrolls its creator', async () => {
     const viewer = fixture.asUser('alice').tournaments;
     const input = {
         name: '  !!!  ',
         category: '  football  ',
         startDate: '2026-07-16T20:00',
     };
-    const first = await viewer.v1.createTournamentV1(input);
-    const second = await viewer.v1.createTournamentV1(input);
+    const first = await viewer.v2.createTournamentV2(input);
+    const second = await viewer.v2.createTournamentV2(input);
 
     expect(first).toMatchObject({
         ok: true,
@@ -68,25 +60,19 @@ test('v1 create normalizes fields and slugs and keeps the creator outside the to
             slug: 'tournament',
             title: '!!!',
             category: 'football',
-            players: 0,
+            players: 1,
         },
     });
     expect(second).toMatchObject({
         ok: true,
-        data: { slug: 'tournament-2', players: 0 },
+        data: { slug: 'tournament-2', players: 1 },
     });
 
     if (!first.ok) {
         throw new Error('Expected successful creation.');
     }
 
-    expect(await viewer.canAccessTournament(first.data.id)).toBe(false);
-    expect(
-        await viewer.v1.joinTournamentV1({ tournamentId: first.data.id }),
-    ).toEqual({ ok: true, data: { success: true } });
-    expect(
-        await viewer.v1.joinTournamentV1({ tournamentId: first.data.id }),
-    ).toEqual({ ok: true, data: { success: true } });
+    expect(await viewer.canAccessTournament(first.data.id)).toBe(true);
     expect((await viewer.v1.getTournamentBySlugV1('tournament'))?.players).toBe(
         1,
     );
@@ -101,7 +87,7 @@ test('real persistence failures return safe v1 errors and leave rows unchanged',
 
     const result = await fixture
         .asUser('alice')
-        .tournaments.v1.createTournamentV1({
+        .tournaments.v2.createTournamentV2({
             name: 'Blocked Cup',
             category: 'football',
             startDate: '2026-07-16T20:00',

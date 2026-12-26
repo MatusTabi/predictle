@@ -11,8 +11,16 @@ const score = mock(async () => ({
     updatedParticipants: 0,
 }));
 
+const signIn = mock(
+    async (provider: string, options: { redirectTo: string }) => {
+        void provider;
+        void options;
+    },
+);
+
 mock.module('../../auth/auth', () => ({
     auth: async () => (viewerId ? { user: { id: viewerId } } : null),
+    signIn,
 }));
 
 mock.module('../../lib/server/config', () => ({
@@ -60,6 +68,9 @@ mock.module('../../backend/scoring/service', () => ({
 const matchActions = await import('../../backend/matches/action');
 const tournamentActions =
     await import('../../src/features/tournaments/actions/v1');
+const tournamentV2Actions =
+    await import('../../src/features/tournaments/actions/v2');
+const tournamentServer = await import('../../src/features/tournaments/server');
 const predictionActions = await import('../../backend/predictions/action');
 const cron = await import('../../src/app/api/cron/score/route');
 
@@ -68,6 +79,7 @@ beforeEach(async () => {
     viewerId = 'alice';
     invalidations.length = 0;
     score.mockClear();
+    signIn.mockClear();
     delete process.env.CRON_SECRET;
 });
 
@@ -201,25 +213,25 @@ test('tournament list/join adapters use session identity and refresh after joini
     ).toBe(false);
 });
 
-test('create v1 adapter returns detail without creator enrollment', async () => {
+test('create v2 adapter returns detail with creator enrollment', async () => {
     expect(
-        await tournamentActions.createTournamentV1({
+        await tournamentV2Actions.createTournamentV2({
             name: 'Adapter Cup',
             category: 'football',
             startDate: '2026-07-16T20:00',
         }),
-    ).toMatchObject({ ok: true, data: { slug: 'adapter-cup', players: 0 } });
+    ).toMatchObject({ ok: true, data: { slug: 'adapter-cup', players: 1 } });
     const created = await fixture
         .asUser(viewerId)
         .tournaments.getTournamentBySlug('adapter-cup');
 
-    expect(created?.players).toBe(0);
+    expect(created?.players).toBe(1);
     expect(invalidations).toEqual(['/tournament']);
 });
 
 test('v1 rejected inputs and persistence failures never invalidate or expose driver details', async () => {
     const before = await fixture.snapshot();
-    const invalid = await tournamentActions.createTournamentV1({
+    const invalid = await tournamentV2Actions.createTournamentV2({
         name: '',
         category: '',
         startDate: 'invalid',
@@ -238,7 +250,7 @@ test('v1 rejected inputs and persistence failures never invalidate or expose dri
         `CREATE TRIGGER reject_adapter_tournament BEFORE INSERT ON tournament BEGIN SELECT RAISE(ABORT, 'synthetic-private-adapter-driver'); END`,
     );
 
-    const failed = await tournamentActions.createTournamentV1({
+    const failed = await tournamentV2Actions.createTournamentV2({
         name: 'Rejected Cup',
         category: 'football',
         startDate: '2026-07-16T20:00',
@@ -280,4 +292,144 @@ test('cron route wiring fails closed and only calls scoring for authorized reque
         ).status,
     ).toBe(200);
     expect(score).toHaveBeenCalledTimes(1);
+});
+
+test('v2 exported mutations reject signed-out sessions and v1 creation is retired', async () => {
+    const before = await fixture.snapshot();
+    viewerId = null;
+
+    for (const result of [
+        await tournamentV2Actions.createTournamentV2({}),
+        await tournamentV2Actions.joinTournamentV2({ tournamentId: 'cup' }),
+        await tournamentV2Actions.updateTournamentSettingsV2({
+            tournamentId: 'cup',
+            joiningMode: 'invite-only',
+        }),
+        await tournamentV2Actions.createInvitationV2({ tournamentId: 'cup' }),
+        await tournamentV2Actions.revokeInvitationV2({ tournamentId: 'cup' }),
+        await tournamentV2Actions.joinInvitationV2({
+            tournamentId: 'cup',
+            token: 'a'.repeat(64),
+        }),
+    ]) {
+        expect(result).toMatchObject({ ok: false, code: 'UNAUTHENTICATED' });
+    }
+
+    viewerId = 'alice';
+    expect(
+        await tournamentActions.createTournamentV1({ name: 'Old Cup' }),
+    ).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+});
+
+test('invitation sign-in uses a fixed validated return path and never creates membership', async () => {
+    await tournamentV2Actions.updateTournamentSettingsV2({
+        tournamentId: 'cup',
+        joiningMode: 'invite-only',
+    });
+    const issued = await tournamentV2Actions.createInvitationV2({
+        tournamentId: 'cup',
+    });
+
+    if (!issued.ok) {
+        throw new Error('Expected invitation issuance.');
+    }
+
+    viewerId = null;
+    invalidations.length = 0;
+    const before = await fixture.snapshot();
+    const page = await tournamentServer.getInvitationPageV2(issued.data.token);
+
+    expect(page).toMatchObject({
+        signedIn: false,
+        isParticipant: false,
+        tournament: { title: 'Fixture Cup' },
+    });
+    expect(
+        await tournamentServer.getTournamentBySlugV1('fixture-cup'),
+    ).toBeNull();
+    expect(
+        await tournamentServer.getTournamentBySlugV2('fixture-cup'),
+    ).toBeNull();
+    expect(
+        await tournamentV2Actions.signInForInvitationV2({
+            token: issued.data.token,
+        }),
+    ).toMatchObject({ ok: true });
+    expect(signIn).toHaveBeenCalledWith('google', {
+        redirectTo: `/invite/${issued.data.token}`,
+    });
+    expect(
+        await tournamentV2Actions.signInForInvitationV2({
+            token: issued.data.token,
+            redirectTo: 'https://example.invalid',
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await tournamentV2Actions.signInForInvitationV2({ token: '../cup' }),
+    ).toMatchObject({ ok: false });
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(await fixture.snapshot()).toEqual(before);
+    expect(invalidations).toEqual([]);
+});
+
+test('invite action derives the joining user from session and invalidates only after success', async () => {
+    await tournamentV2Actions.updateTournamentSettingsV2({
+        tournamentId: 'cup',
+        joiningMode: 'invite-only',
+    });
+    const issued = await tournamentV2Actions.createInvitationV2({
+        tournamentId: 'cup',
+    });
+
+    if (!issued.ok) {
+        throw new Error('Expected invitation issuance.');
+    }
+
+    viewerId = 'bob';
+    invalidations.length = 0;
+    expect(
+        await tournamentV2Actions.joinInvitationV2({
+            tournamentId: 'cup',
+            token: issued.data.token,
+            userId: 'outsider',
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await tournamentActions.joinTournamentV1({
+            tournamentId: 'cup',
+            token: issued.data.token,
+        }),
+    ).toMatchObject({ ok: false });
+    expect(invalidations).toEqual([]);
+    expect(
+        await tournamentV2Actions.joinInvitationV2({
+            tournamentId: 'cup',
+            token: issued.data.token,
+        }),
+    ).toMatchObject({ ok: true });
+    expect(invalidations).toEqual(['/tournament']);
+    expect(
+        await fixture.asUser('bob').tournaments.canAccessTournament('cup'),
+    ).toBe(true);
+    expect(
+        await fixture.asUser('outsider').tournaments.canAccessTournament('cup'),
+    ).toBe(false);
+
+    await tournamentV2Actions.revokeInvitationV2({ tournamentId: 'cup' });
+    invalidations.length = 0;
+    expect(
+        await tournamentV2Actions.joinInvitationV2({
+            tournamentId: 'cup',
+            token: issued.data.token,
+        }),
+    ).toMatchObject({ ok: false });
+    expect(
+        await tournamentV2Actions.signInForInvitationV2({
+            token: issued.data.token,
+        }),
+    ).toMatchObject({ ok: false });
+    expect(invalidations).toEqual([]);
+    expect(signIn).not.toHaveBeenCalled();
 });

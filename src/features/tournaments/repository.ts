@@ -1,11 +1,13 @@
-import { and, count, desc, eq, inArray, not } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, not, or, sql } from 'drizzle-orm';
 import { users } from '@/db/schema/auth';
 import { tournament } from './tournament.schema';
 import { tournamentParticipant } from './participant.schema';
 import type { Database } from '@/shared/server/database.types';
 import type { CreateTournamentInput } from './tournament.types';
+import { createTournamentAccessRepository } from './access.repository';
 
 export const createTournamentRepository = (db: Database) => ({
+    ...createTournamentAccessRepository(db),
     getActiveTournaments: (userId: string) =>
         db
             .select()
@@ -20,19 +22,23 @@ export const createTournamentRepository = (db: Database) => ({
         const query = db.select().from(tournament);
 
         if (!userId) {
-            return query;
+            return query.where(eq(tournament.joiningMode, 'open'));
         }
 
         return query.where(
-            not(
-                inArray(
-                    tournament.id,
-                    db
-                        .select({
-                            tournamentId: tournamentParticipant.tournamentId,
-                        })
-                        .from(tournamentParticipant)
-                        .where(eq(tournamentParticipant.userId, userId)),
+            and(
+                eq(tournament.joiningMode, 'open'),
+                not(
+                    inArray(
+                        tournament.id,
+                        db
+                            .select({
+                                tournamentId:
+                                    tournamentParticipant.tournamentId,
+                            })
+                            .from(tournamentParticipant)
+                            .where(eq(tournamentParticipant.userId, userId)),
+                    ),
                 ),
             ),
         );
@@ -53,6 +59,29 @@ export const createTournamentRepository = (db: Database) => ({
             .select()
             .from(tournament)
             .where(eq(tournament.id, id))
+            .limit(1);
+
+        return row;
+    },
+
+    getVisibleTournamentBySlug: async (slug: string, userId: string | null) => {
+        const [row] = await db
+            .select()
+            .from(tournament)
+            .where(
+                and(
+                    eq(tournament.slug, slug),
+                    or(
+                        eq(tournament.joiningMode, 'open'),
+                        userId === null
+                            ? sql`0`
+                            : sql`exists (
+                select 1 from ${tournamentParticipant} where ${tournamentParticipant.tournamentId} = ${tournament.id}
+                and ${tournamentParticipant.userId} = ${userId}
+            )`,
+                    ),
+                ),
+            )
             .limit(1);
 
         return row;
@@ -94,17 +123,21 @@ export const createTournamentRepository = (db: Database) => ({
         );
     },
 
-    createTournament: async (input: CreateTournamentInput) => {
-        const [row] = await db.insert(tournament).values(input).returning();
+    createTournament: async (input: CreateTournamentInput, userId: string) => {
+        const id = crypto.randomUUID();
 
-        return row;
+        const [rows] = await db.batch([
+            db
+                .insert(tournament)
+                .values({ ...input, id })
+                .returning(),
+            db
+                .insert(tournamentParticipant)
+                .values({ userId, tournamentId: id }),
+        ]);
+
+        return rows[0];
     },
-
-    ensureTournamentParticipation: (userId: string, tournamentId: string) =>
-        db
-            .insert(tournamentParticipant)
-            .values({ userId, tournamentId })
-            .onConflictDoNothing(),
 
     getTournamentParticipants: async (tournamentId: string) => {
         const rows = await db

@@ -1,14 +1,14 @@
 import type {
-    CreateTournamentV1Input,
-    TournamentDetailV1,
-    TournamentResultV1,
-} from '../contracts/v1.types';
+    CreateTournamentV2Input,
+    TournamentDetailV2,
+    TournamentResultV2,
+} from '../contracts/v2.types';
 
 export type CreateSubmissionDependencies = {
     create: (
-        input: CreateTournamentV1Input,
-    ) => Promise<TournamentResultV1<TournamentDetailV1>>;
-    fieldError: (field: keyof CreateTournamentV1Input, message: string) => void;
+        input: CreateTournamentV2Input,
+    ) => Promise<TournamentResultV2<TournamentDetailV2>>;
+    fieldError: (field: keyof CreateTournamentV2Input, message: string) => void;
     rootError: (message: string) => void;
     invalidate: () => Promise<unknown>;
     navigate: (url: string) => void;

@@ -1,7 +1,7 @@
 import { getTournamentMatchesByDate } from '@/backend/matches/service';
 import {
     canAccessTournament,
-    getTournamentBySlugV1 as getTournamentBySlug,
+    getTournamentBySlugV2 as getTournamentBySlug,
 } from '@/features/tournaments/server';
 import { toBratislavaDateTime } from '@/backend/matches/start-time';
 import { TournamentAccessNotice } from '@/features/tournaments/ui';
