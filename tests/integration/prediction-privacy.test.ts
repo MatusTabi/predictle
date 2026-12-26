@@ -89,10 +89,10 @@ describe('prediction persistence, identity and tournament isolation', () => {
         },
     );
 
-    test('malformed stored kickoff closes submission without changing records', async () => {
+    test('unbackfilled canonical kickoff closes submission without changing records', async () => {
         await fixture.db
             .update(matches)
-            .set({ time: 'not-a-time' })
+            .set({ startsAt: null, time: 'not-a-time' })
             .where(eq(matches.id, 'match'));
         const before = await fixture.snapshot();
 
@@ -150,14 +150,14 @@ describe('pre-serialization disclosure', () => {
         ).toBe(true);
     });
 
-    test('invalid stored timestamps hide other predictions, even after the expected start', async () => {
+    test('legacy timestamps cannot change canonical disclosure or day filtering', async () => {
         await fixture.db
             .update(matches)
             .set({ date: '2026-02-30' })
             .where(eq(matches.id, 'match'));
         fixture.clock.advance(10_000);
 
-        // A valid query date cannot select the malformed date; test a malformed time as well.
+        // Neither malformed source field is an authority once the instant exists.
         await fixture.db
             .update(matches)
             .set({ date: '2026-07-15', time: 'bad' })
@@ -166,8 +166,12 @@ describe('pre-serialization disclosure', () => {
             .asUser('bob')
             .matches.getTournamentMatchesWithPredictions('cup', '2026-07-15');
 
-        expect(days[0].matches[0].predictionsVisible).toBe(false);
-        expect(days[0].matches[0].predictions).toEqual([]);
+        expect(days[0].matches[0].date).toBe('2026-07-15');
+        expect(days[0].matches[0].startTime).toBe('20:00:00');
+        expect(days[0].matches[0].predictionsVisible).toBe(true);
+        expect(days[0].matches[0].predictions).toEqual([
+            { userId: 'alice', userName: 'Alice', homeScore: 2, awayScore: 1 },
+        ]);
     });
 
     test('participant lists and personalized tournament data are scoped to the verified viewer', async () => {

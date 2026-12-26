@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 
-test('exported Next adapters delegate to verified production operations (21 isolated scenarios)', () => {
+test('exported Next adapters delegate to verified production operations (24 isolated scenarios)', () => {
     const child = Bun.spawnSync(
         [
             process.execPath,
@@ -23,7 +23,7 @@ test('exported Next adapters delegate to verified production operations (21 isol
     );
     const output = child.stdout.toString() + child.stderr.toString();
 
-    expect(output).toContain('21 pass');
+    expect(output).toContain('24 pass');
     expect(output).toContain('0 fail');
     expect(child.exitCode).toBe(0);
 });

@@ -1,7 +1,8 @@
 import 'server-only';
 
-import { db, matches, predictions, tournamentParticipant } from '@/db';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { db, tournamentParticipant } from '@/db';
+import { eq } from 'drizzle-orm';
+import { createScoringRepository } from './repository.factory';
 import { calculatePredictionAward } from './rules';
 import type { ParticipantStats } from './scoring.types';
 
@@ -13,24 +14,8 @@ const emptyStats = (): ParticipantStats => ({
 
 export const scoreFinishedTournamentMatches = async () => {
     return await db.transaction(async (tx) => {
-        const predictionRows = await tx
-            .select({
-                userId: predictions.userId,
-                homePrediction: predictions.homeScore,
-                awayPrediction: predictions.awayScore,
-                homeScore: matches.homeScore,
-                awayScore: matches.awayScore,
-                tournamentId: matches.tournamentId,
-            })
-            .from(predictions)
-            .innerJoin(matches, eq(predictions.matchId, matches.id))
-            .where(
-                and(
-                    isNotNull(matches.tournamentId),
-                    isNotNull(matches.homeScore),
-                    isNotNull(matches.awayScore),
-                ),
-            );
+        const predictionRows =
+            await createScoringRepository(tx).getScorablePredictions();
 
         const statsByParticipant = new Map<string, ParticipantStats>();
 

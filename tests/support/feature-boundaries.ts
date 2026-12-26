@@ -140,6 +140,20 @@ export const inspectFeatureBoundaries = (
         'actions/v3.ts',
     ]);
     const failures: string[] = [];
+    const matchFeature = resolve(root, 'src/features/matches') + '/';
+    const matchPublicFiles = new Set([
+        'server.ts',
+        'schema.ts',
+        'ui.ts',
+        'policy.ts',
+        'testing.ts',
+        'maintenance.ts',
+        'contracts/v1.ts',
+        'contracts/v1.types.ts',
+        'contracts/v2.ts',
+        'contracts/v2.types.ts',
+        'actions/v2.ts',
+    ]);
     const files = new Map(
         [...sources].map(([path, text]) => [
             path,
@@ -206,9 +220,49 @@ export const inspectFeatureBoundaries = (
     }
 
     for (const path of sources.keys()) {
+        for (const edge of graph.get(path) ?? []) {
+            const target = resolveEdge(path, edge.specifier);
+
+            if (
+                !target?.startsWith(matchFeature) ||
+                path.startsWith(matchFeature)
+            ) {
+                continue;
+            }
+
+            const consumer = relative(root, path);
+            const targetName = target.slice(matchFeature.length);
+
+            if (
+                !matchPublicFiles.has(targetName) &&
+                !consumer.startsWith('tests/unit/matches/')
+            ) {
+                failures.push(
+                    `${consumer}: private match import ${targetName}`,
+                );
+            }
+
+            if (targetName === 'testing.ts' && !consumer.startsWith('tests/')) {
+                failures.push(
+                    `${consumer}: match fixture interface is test-only`,
+                );
+            }
+
+            if (
+                consumer === 'db/schema/match.ts' &&
+                targetName !== 'schema.ts'
+            ) {
+                failures.push(
+                    `${consumer}: match schema bridge may reference only schema.ts`,
+                );
+            }
+        }
+
         const contract =
-            /^contracts\/v\d+\.ts$/.test(path.slice(feature.length)) &&
-            path.startsWith(feature);
+            (path.startsWith(feature) &&
+                /^contracts\/v\d+\.ts$/.test(path.slice(feature.length))) ||
+            (path.startsWith(matchFeature) &&
+                /^contracts\/v\d+\.ts$/.test(path.slice(matchFeature.length)));
 
         if (!contract && !directives(path, 'use client')) {
             continue;
@@ -238,6 +292,17 @@ export const inspectFeatureBoundaries = (
                 }
 
                 const target = resolveEdge(current, edge.specifier);
+
+                if (
+                    target?.startsWith(matchFeature) &&
+                    /^(?:maintenance|backfill|repository|runtime|server)\.ts$/.test(
+                        target.slice(matchFeature.length),
+                    )
+                ) {
+                    failures.push(
+                        `${relative(root, path)}: client graph reaches server match module ${relative(root, target)}`,
+                    );
+                }
 
                 if (
                     ['server-only', 'next/headers', 'next/cache'].includes(

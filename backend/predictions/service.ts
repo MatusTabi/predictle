@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { matchRepository } from '../matches/repository';
+import { getPredictionMatch } from '@/features/matches/server';
 import { incrementParticipantTotalPredictions } from '../leaderboard/repository';
 import { requireParticipant } from '@/features/tournaments/server';
 import { createPredictionOperations } from './operations';
@@ -8,7 +8,7 @@ import { predictionRepository } from './repository';
 
 export const { submitPrediction } = createPredictionOperations({
     repository: predictionRepository,
-    getMatch: matchRepository.getById,
+    getMatch: getPredictionMatch,
     requireParticipant,
     incrementCount: incrementParticipantTotalPredictions,
     now: () => new Date(),
