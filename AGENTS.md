@@ -17,6 +17,9 @@ responsive desktop and mobile layouts, dark mode, and accessible interactions.
 - Matches and results are entered manually. TheSportsDB is deprecated; do not
   extend or introduce dependencies on that integration. Discuss any future
   provider before implementing an integration.
+- Final results can be submitted only at least four elapsed hours after kickoff.
+  Submission closes the match once; result corrections and rescheduling are not
+  currently supported. Enforce eligibility and no-overwrite behavior on the server.
 - Award 3 points for an exact score; otherwise award 1 point for the correct
   winner or draw, and 0 points for an incorrect outcome. These awards do not stack.
 - Predictions can be submitted or edited only before the match starts. Lock them
@@ -203,27 +206,32 @@ tests/
 ## Current state and scope
 
 This document defines the agreed target, not a claim that every tool, layout, or
-feature is already implemented. The router now lives in `src/app`; the tournament
-pilot owns its UI, rules, persistence, and active v2 creation/joining interface in
-`src/features/tournaments`. Pilot-required shared modules live in `src/shared`,
-while other workflows remain in root-level `components/`, `backend/`, `db/`, and
-`lib/` behind explicit compatibility bridges. See README's tournament boundaries
-section before changing those bridges. Stages 1–3 established Bun tooling, guarded
+feature is already implemented. The router lives in `src/app`; tournaments and
+matches own their vertical slices in `src/features/`. Shared modules live in
+`src/shared`; other workflows remain in root-level `components/`, `backend/`,
+`db/`, and `lib/` behind explicit compatibility bridges. Read README's feature
+boundaries and migration sections before changing bridges or operating on a
+database. Stages 1–3 established Bun tooling, guarded
 access/privacy tests, tracked Drizzle history, local-only migration verification,
 and validated server configuration. Stage 5 adds settings, one-hour invitations,
 private discovery, and atomic creator enrollment; check the roadmap for review
 and human acceptance. V1 reads/joining remain guarded compatibility adapters;
-v1 creation is retired. See README before applying the new 0002 migration.
+v1 tournament creation is retired.
 The existing local and production Turso databases were adopted and migrated on
 2026-12-22; see README's migration workflow for the verified state. For any other
 existing, unadopted target, follow its target-specific backup/restore and baseline
 adoption procedure before the first migration. BET-006 adds v3 settings/invitation
 management without standalone revocation; old v2 revoke requests fail without
 database access. Shared session-scoped Radix toasts report user actions. Narrow
-legacy match/prediction feedback adapters use v1, and the two match forms now use
-React Hook Form/Zod. These are bounded UI prerequisites, not Stage 6/7 slice
-migrations; comprehensive later-stage coverage remains outstanding. New UI tests
-were waived for BET-006; retain existing tests and server/business verification.
+legacy match/prediction adapters retain v1; active match management uses v2 and
+React Hook Form/Zod under BET-007 and ADR-022–026. Match deadlines and presentation
+use canonical UTC starts; unbackfilled rows fail closed. SportsDB is retired;
+historical IDs/columns remain preserved. The additive 0003 migration and explicit
+match-start backfill require separate target-specific rehearsal/approval before
+the new runtime serves a persistent target. Stage 6 is complete with human
+acceptance on 2026-12-26; Stages 7–10 remain outside this work. BET-006's UI-test
+waiver does not cover Stage 6's new static UI and server checks; live browser/OAuth
+verification remains outstanding.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

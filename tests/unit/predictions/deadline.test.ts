@@ -37,13 +37,13 @@ describe('deadline policy for explicit instants', () => {
     });
 });
 
-describe('legacy characterization, not approved validation policy', () => {
-    test('invalid dates preserve the previous comparison behavior', () => {
+describe('canonical fail-closed validation', () => {
+    test('invalid dates cannot permit submission', () => {
         expect(
             hasPredictionDeadlinePassed(
                 new Date('invalid'),
                 new Date('2026-07-15T18:00:00Z'),
             ),
-        ).toBe(false);
+        ).toBe(true);
     });
 });

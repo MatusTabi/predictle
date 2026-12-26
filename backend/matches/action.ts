@@ -3,9 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { addTournamentMatch, endTournamentMatch } from './service';
-import { disabledSportsDbSync } from './operations';
-
-export const syncMatches = async () => disabledSportsDbSync();
 
 const refreshTournament = (slug: string) => {
     revalidatePath(`/tournament/${slug}`, 'layout');

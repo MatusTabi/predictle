@@ -38,7 +38,10 @@ remote inspection/recovery remain deferred. Evidence remains in the conversation
 accepted ADR-008/009/010. The human confirmed Stage 4 completion before authorizing
 Stage 5. Stage 5 is complete under BET-005 and accepted ADR-015/016/017/018.
 Review findings, verification evidence, and human acceptance remain in the
-conversation. Stages 6–10 are **Not started**.
+conversation. Stage 6 is **Complete** under BET-007 and accepted ADR-022–026,
+with independent implementation approval and explicit Human Gate 2 acceptance
+on 2026-12-26. Persistent migration/backfill, deployment and live verification
+still require separate authorization. Stages 7–10 are **Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
@@ -48,7 +51,7 @@ conversation. Stages 6–10 are **Not started**.
 | 3     | Reproducible migrations and validated configuration            | Complete    |
 | 4     | First complete vertical slice and versioned internal interface | Complete    |
 | 5     | Tournament settings, open joining, and invite links            | Complete    |
-| 6     | Manual match management and unambiguous time handling          | Not started |
+| 6     | Manual match management and unambiguous time handling          | Complete    |
 | 7     | Reliable prediction workflow                                   | Not started |
 | 8     | Repeatable scoring and consistent leaderboards                 | Not started |
 | 9     | Remaining UI and user-facing slice migration                   | Not started |
@@ -256,20 +259,27 @@ the upgrade.
 
 **Depends on:** Stage 5. **Type:** slice migration and data-model correction.
 
+See [BET-007](bets/BET-007.md) and its [approved design](bets/BET-007-design.md).
+The human confirmed Bratislava timestamp provenance, a server-enforced four-hour
+delay followed by one-time manual final-result submission, no result corrections
+or rescheduling, and rejection of nonexistent/ambiguous inputs without special DST
+controls. Schema/data changes are verified only on synthetic disposable targets;
+real database migration/backfill and deployment require separate authorization.
+
 ### Scope
 
-- [ ] Move manual match creation, reads, result entry, forms, and persistence into
+- [x] Move manual match creation, reads, result entry, forms, and persistence into
       `src/features/matches/` with versioned client-server contracts.
-- [ ] Replace ambiguous date/time interpretation with unambiguous start instants
+- [x] Replace ambiguous date/time interpretation with unambiguous start instants
       and consistent `Europe/Bratislava` presentation. Reuse the server policy
       established in Stage 2 rather than adding a second deadline implementation.
-- [ ] Confirm timestamp provenance under the Stage 0 preservation plan before
+- [x] Confirm timestamp provenance under the Stage 0 preservation plan before
       planning conversion, including daylight saving gaps/overlaps. Prefer additive
       migration, backfill, and validation before removing legacy fields; seek approval
       for destructive steps.
-- [ ] Clearly distinguish an unrecorded result from a valid `0:0` result in the
+- [x] Clearly distinguish an unrecorded result from a valid `0:0` result in the
       schema, queries, UI, and scoring eligibility.
-- [ ] Trace and remove SportsDB callers, adapter code, configuration requirements,
+- [x] Trace and remove SportsDB callers, adapter code, configuration requirements,
       and obsolete external-ID requirements without dropping historical matches.
 
 **Complete when:** authorized participants can manage matches manually, displayed

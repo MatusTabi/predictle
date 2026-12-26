@@ -5,20 +5,12 @@ import { startTransition } from 'react';
 
 import type { MatchDTO } from '@/backend/matches/types';
 import Matches from '@/components/card/matches/matches';
-import DateNavigator from '@/components/filter/date-navigator';
+import { CalendarNavigator } from '@/shared/ui/calendar-navigator';
 
 type TournamentPredictionsContentProps = {
     tournamentSlug: string;
     selectedDate: string;
     matches: MatchDTO[];
-};
-
-const toDateParam = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
 };
 
 const TournamentPredictionsContent = ({
@@ -30,12 +22,12 @@ const TournamentPredictionsContent = ({
 
     return (
         <div className="flex flex-col gap-4">
-            <DateNavigator
-                value={new Date(`${selectedDate}T00:00:00`)}
+            <CalendarNavigator
+                value={selectedDate}
                 onChange={(date) => {
                     startTransition(() => {
                         router.push(
-                            `/tournament/${tournamentSlug}/predictions?date=${toDateParam(date)}`,
+                            `/tournament/${tournamentSlug}/predictions?date=${date}`,
                         );
                     });
                 }}

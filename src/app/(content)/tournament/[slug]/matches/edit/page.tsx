@@ -1,12 +1,9 @@
-import { getRecentUnendedTournamentMatches } from '@/backend/matches/service';
+import { getReadyTournamentMatchesV2 } from '@/features/matches/server';
 import {
     canAccessTournament,
     getTournamentBySlugV2 as getTournamentBySlug,
 } from '@/features/tournaments/server';
-import {
-    AddMatchForm,
-    MatchResultForm,
-} from '@/components/tournament/match-management-forms';
+import { AddMatchForm, MatchResultForm } from '@/features/matches/ui';
 import { notFound } from 'next/navigation';
 import { TournamentAccessNotice } from '@/features/tournaments/ui';
 
@@ -31,9 +28,7 @@ const CreateTournamentMatchPage = async ({
         );
     }
 
-    const recentMatches = await getRecentUnendedTournamentMatches(
-        tournament.id,
-    );
+    const recentMatches = await getReadyTournamentMatchesV2(tournament.id);
 
     return (
         <main className="flex flex-col flex-1 min-w-0 gap-4 p-4 sm:gap-6 sm:p-6 lg:p-8">

@@ -1,11 +1,8 @@
-import { and, asc, desc, eq, exists, isNull, lt, lte, or } from 'drizzle-orm';
-import {
-    matches,
-    predictions,
-    tournamentParticipant,
-    users,
-} from '@/db/schema';
-import type { Database } from '@/db/database.types';
+import { and, asc, desc, eq, exists, gte, isNull, lt, lte } from 'drizzle-orm';
+import { predictions, users } from '@/db/schema';
+import { tournamentParticipant } from '@/features/tournaments/schema';
+import { matches } from './schema';
+import type { Database } from '@/shared/server/database.types';
 import type {
     CreateTournamentMatchInput,
     EndTournamentMatchInput,
@@ -14,6 +11,21 @@ import type {
 } from './match.types';
 
 export const createMatchRepository = (db: Database) => ({
+    getUnbackfilledByTournament: async (tournamentId: string) => {
+        const [row] = await db
+            .select({ id: matches.id })
+            .from(matches)
+            .where(
+                and(
+                    eq(matches.tournamentId, tournamentId),
+                    isNull(matches.startsAt),
+                ),
+            )
+            .limit(1);
+
+        return row ?? null;
+    },
+
     getById: async (matchId: string) => {
         const [row] = await db
             .select()
@@ -77,7 +89,8 @@ export const createMatchRepository = (db: Database) => ({
 
     getByTournamentWithPredictions: async (
         tournamentId: string,
-        date: string,
+        from: number,
+        until: number,
     ): Promise<TournamentMatchPredictionRow[]> =>
         db
             .select({
@@ -113,17 +126,17 @@ export const createMatchRepository = (db: Database) => ({
             .where(
                 and(
                     eq(matches.tournamentId, tournamentId),
-                    eq(matches.date, date),
+                    gte(matches.startsAt, from),
+                    lt(matches.startsAt, until),
                 ),
             )
-            .orderBy(asc(matches.date), asc(matches.time)),
+            .orderBy(asc(matches.startsAt), asc(matches.id)),
 
     createTournamentMatch: async (input: CreateTournamentMatchInput) => {
         const [row] = await db
             .insert(matches)
             .values({
                 ...input,
-                externalId: crypto.randomUUID(),
                 homeScore: null,
                 awayScore: null,
             })
@@ -132,31 +145,27 @@ export const createMatchRepository = (db: Database) => ({
         return row;
     },
 
-    getUnendedByTournamentBefore: (
-        tournamentId: string,
-        date: string,
-        time: string,
-    ) =>
+    getUnendedByTournamentBefore: (tournamentId: string, cutoff: number) =>
         db
             .select()
             .from(matches)
             .where(
                 and(
                     eq(matches.tournamentId, tournamentId),
-                    or(
-                        lt(matches.date, date),
-                        and(eq(matches.date, date), lte(matches.time, time)),
-                    ),
-                    or(isNull(matches.homeScore), isNull(matches.awayScore)),
+                    lte(matches.startsAt, cutoff),
+                    isNull(matches.homeScore),
+                    isNull(matches.awayScore),
                 ),
             )
-            .orderBy(desc(matches.date), desc(matches.time)),
+            .orderBy(desc(matches.startsAt), asc(matches.id)),
 
     setTournamentMatchScore: async ({
         tournamentId,
         matchId,
         homeScore,
         awayScore,
+        userId,
+        cutoff,
     }: EndTournamentMatchInput) => {
         const [row] = await db
             .update(matches)
@@ -165,6 +174,23 @@ export const createMatchRepository = (db: Database) => ({
                 and(
                     eq(matches.id, matchId),
                     eq(matches.tournamentId, tournamentId),
+                    lte(matches.startsAt, cutoff),
+                    isNull(matches.homeScore),
+                    isNull(matches.awayScore),
+                    exists(
+                        db
+                            .select({ id: tournamentParticipant.id })
+                            .from(tournamentParticipant)
+                            .where(
+                                and(
+                                    eq(
+                                        tournamentParticipant.tournamentId,
+                                        tournamentId,
+                                    ),
+                                    eq(tournamentParticipant.userId, userId),
+                                ),
+                            ),
+                    ),
                 ),
             )
             .returning();

@@ -1,5 +1,5 @@
 import { parseInput, withSafePersistenceErrors } from '../access/validation';
-import { getMatchStartState } from '../matches/start-time';
+import { getMatchStartState } from '@/features/matches/policy';
 import type { PredictionDependencies } from './prediction.types';
 import { predictionInputSchema } from './validation';
 
@@ -24,9 +24,13 @@ export const createPredictionOperations = ({
             userId,
             match.id,
         );
-        const state = getMatchStartState(match.date, match.time, now());
+        const state = getMatchStartState(match.startsAt, now());
 
-        if (state !== 'upcoming') {
+        if (
+            state !== 'upcoming' ||
+            match.homeScore !== null ||
+            match.awayScore !== null
+        ) {
             throw new Error(
                 state === 'started'
                     ? 'Match has already started.'
