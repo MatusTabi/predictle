@@ -182,6 +182,11 @@ tests/
 
 ## Tests and verification
 
+- Keep repository tests focused on server-side business rules, persistence,
+  authorization, and architectural boundaries. Do not add client/UI tests,
+  including static markup, component, browser/E2E, or client-workflow tests, or
+  regression probe test suites. One-off browser checks are allowed only outside
+  the repository; keep their scripts, fixtures, and generated artifacts there.
 - Write deterministic Bun unit tests for business rules, scoring, validation,
   prediction deadlines, and visibility rules. Control clocks and external
   responses; never depend on production credentials or live providers.
@@ -206,8 +211,9 @@ tests/
 ## Current state and scope
 
 This document defines the agreed target, not a claim that every tool, layout, or
-feature is already implemented. The router lives in `src/app`; tournaments and
-matches own their vertical slices in `src/features/`. Shared modules live in
+feature is already implemented. The router lives in `src/app`; tournaments,
+matches and predictions own their vertical slices in `src/features/`. Shared
+modules live in
 `src/shared`; other workflows remain in root-level `components/`, `backend/`,
 `db/`, and `lib/` behind explicit compatibility bridges. Read README's feature
 boundaries and migration sections before changing bridges or operating on a
@@ -229,9 +235,13 @@ use canonical UTC starts; unbackfilled rows fail closed. SportsDB is retired;
 historical IDs/columns remain preserved. The additive 0003 migration and explicit
 match-start backfill require separate target-specific rehearsal/approval before
 the new runtime serves a persistent target. Stage 6 is complete with human
-acceptance on 2026-12-26; Stages 7–10 remain outside this work. BET-006's UI-test
-waiver does not cover Stage 6's new static UI and server checks; live browser/OAuth
-verification remains outstanding.
+acceptance on 2026-12-26. Stage 7 is implemented under BET-008 and ADR-027–029,
+pending implementation review and human completion approval: active predictions
+use v2, atomic guarded upsert/count batches and manual-refresh snapshots. Legacy
+v1 actions/schema bridges remain; no persistent schema change or deployment is
+included. Stages 8–10 remain outside this work. UI verification
+follows the policy in Tests and verification above; live browser/OAuth verification
+remains outstanding.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

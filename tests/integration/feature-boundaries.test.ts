@@ -7,10 +7,65 @@ import {
 
 const root = resolve(import.meta.dir, '../..');
 
-test('application and cross-feature tests use only supported tournament and match surfaces', async () => {
+test('application and cross-feature tests use only supported feature surfaces', async () => {
     expect(
         inspectFeatureBoundaries(await collectProjectSources(root), root),
     ).toEqual([]);
+});
+
+test('prediction internals and production fixture imports cannot cross the public boundary', async () => {
+    const sources = await collectProjectSources(root);
+
+    sources.set(
+        resolve(root, 'backend/prediction-negative.ts'),
+        `
+        export { createPredictionOperations } from '@/features/predictions/operations';
+        import { createPredictionFixture } from '@/features/predictions/testing';
+    `,
+    );
+    sources.set(
+        resolve(root, 'src/features/predictions/ui/negative-client.ts'),
+        `'use client'; export * from '../repository';`,
+    );
+
+    const failures = inspectFeatureBoundaries(sources, root);
+
+    expect(
+        failures.filter((failure) =>
+            failure.includes('prediction-negative.ts'),
+        ),
+    ).toHaveLength(2);
+    expect(
+        failures.some(
+            (failure) =>
+                failure.includes('negative-client.ts') &&
+                failure.includes('repository.ts'),
+        ),
+    ).toBe(true);
+});
+
+test('active prediction route uses its public v2 feature and application code has no effects', async () => {
+    const sources = await collectProjectSources(root);
+
+    const route = sources.get(
+        resolve(
+            root,
+            'src/app/(content)/tournament/[slug]/predictions/page.tsx',
+        ),
+    );
+
+    expect(route).toContain('@/features/predictions/ui');
+    expect(route).not.toMatch(
+        /backend\/predictions|getMatchesForPredictionDayV1|components\/tournament\/tournament-predictions-content/,
+    );
+
+    for (const [path, text] of sources) {
+        if (path.includes('/tests/')) {
+            continue;
+        }
+
+        expect(text).not.toMatch(/\buseEffect\b/);
+    }
 });
 
 test('match internals, production fixtures and transitive maintenance imports are rejected', async () => {
