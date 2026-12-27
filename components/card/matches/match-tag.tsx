@@ -12,8 +12,8 @@ const LiveMatchTag = ({ className }: MatchTagProps) => (
             className,
         )}
     >
-        <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
-        <span className="text-on-error">LIVE</span>
+        <div className="w-2 h-2 rounded-full bg-white" />
+        <span className="text-on-error">STARTED</span>
     </div>
 );
 

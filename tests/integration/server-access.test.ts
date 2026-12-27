@@ -94,6 +94,7 @@ describe('production server boundary operations through isolated persistence', (
         const viewer = fixture.asUser('alice');
 
         await viewer.matches.addTournamentMatch('fixture-cup', addMatch());
+        fixture.clock.advance(4 * 60 * 60 * 1000 + 1);
         await viewer.matches.endTournamentMatch('fixture-cup', result());
 
         const rows = await fixture.db

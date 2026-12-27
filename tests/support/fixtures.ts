@@ -7,7 +7,10 @@ import {
 import type { DatabaseFixture } from './database.types';
 import { sql } from 'drizzle-orm';
 
-export const seedFixture = async (db: DatabaseFixture['db']): Promise<void> => {
+export const seedFixture = async (
+    db: DatabaseFixture['db'],
+    legacy = false,
+): Promise<void> => {
     await db.insert(users).values([
         { id: 'alice', name: 'Alice', email: 'alice@example.invalid' },
         { id: 'bob', name: 'Bob', email: 'bob@example.invalid' },
@@ -24,17 +27,14 @@ export const seedFixture = async (db: DatabaseFixture['db']): Promise<void> => {
         totalPredictions: 1,
         points: 0,
     });
-    await db.insert(matches).values({
-        id: 'match',
-        externalId: 'fixture-match',
-        homeTeam: 'Home',
-        awayTeam: 'Away',
-        homeScore: 2,
-        awayScore: 1,
-        date: '2026-07-15',
-        time: '20:00:00',
-        tournamentId: 'cup',
-    });
+    await db.run(sql`INSERT INTO matches (id, externalId, homeTeam, awayTeam, homeScore, awayScore, date, time, tournamentId)
+        VALUES ('match', 'fixture-match', 'Home', 'Away', 2, 1, '2026-07-15', '20:00:00', 'cup')`);
+
+    if (!legacy) {
+        await db
+            .update(matches)
+            .set({ startsAt: Date.parse('2026-07-15T18:00:00Z') });
+    }
     await db.insert(predictions).values({
         id: 'prediction',
         userId: 'alice',

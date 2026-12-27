@@ -60,10 +60,11 @@ the hook rejects them rather than checking different content or stashing changes
 
 ## Test and build safety
 
-All tests live under `tests/`: feature-grouped unit tests in `tests/unit/`,
-integration/tooling tests in `tests/integration/`, and fixtures/isolated probes in
-`tests/support/`. Package scripts run each level explicitly; the integration suite
-runs the action-adapter probe in a separate process to isolate its module mocks.
+Repository tests cover server/business logic and architectural boundaries, not
+client/UI behavior; see [AGENTS.md](AGENTS.md#tests-and-verification) for the agreed
+verification policy. Feature-grouped unit tests live in `tests/unit/`,
+integration/tooling tests in `tests/integration/`, and fixtures in `tests/support/`.
+Package scripts run each level explicitly.
 Tests preload guards against persistent/network libSQL URLs and imports
 of the application database, seed, or migration configuration. Every database fixture
 owns a new in-memory libSQL client and closes it. Ordinary integration tests use
@@ -76,8 +77,8 @@ libSQL driver's interactive transaction API detaches its connection, so ordinary
 `:memory:` clients do not retain their schema across that API. File-backed
 interactive transactions remain for later roadmap stages.
 The initial pure scoring/deadline tests alone are not proof of action authorization,
-visibility, or migration safety. Stage 2 adds production-operation and adapter tests
-for access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
+visibility, or migration safety. The server suite checks production operations for
+access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
 Stage 3's separate suite covers empty installation, legacy adoption/upgrades,
 preserved timestamps/relationships, constraints, repeat application, and schema/data
 rollback on failed migrations. Live OAuth/browser transitions, DST disambiguation,
@@ -125,8 +126,8 @@ The tournament feature has deliberately separate public surfaces:
 
 Only feature-owned unit tests may import tournament internals. Integration tests
 verify outside consumers use the public surfaces, follow aliases/reexports, and
-reject transitive client-to-server imports. Static UI markup and submission-workflow
-tests supplement server/persistence checks; they are not browser interaction tests.
+reject transitive client-to-server imports. These are architectural checks, not
+client rendering or interaction tests.
 Query keys include `v2` and viewer identity; provider session isolation is retained.
 
 Stage 5 adds joining settings and invitations; see [BET-005](docs/bets/BET-005.md)
@@ -181,12 +182,11 @@ never includes invitation tokens/URLs or prediction values. Committed writes wit
 observed refresh failures produce a warning, not a failed-write retry prompt;
 unknown transport outcomes require refreshing before retrying.
 
-The legacy match and prediction owners expose narrow v1 feedback contracts/actions
-for active UI callers, without moving those slices or changing business rules.
-Match creation/result forms use React Hook Form/Zod. Old redirecting match actions
-and the old prediction action retain their compatibility contracts. New UI/browser
-tests were explicitly waived for this increment; existing probes remain, while
-server-adapter tests cover guarded writes and post-commit failures with disposable data.
+BET-006 initially introduced narrow v1 match/prediction feedback adapters and
+React Hook Form/Zod match forms without migrating those slices. Stage 6 now moves
+active match management to v2 below; old redirecting/feedback match actions and the
+prediction action remain guarded compatibility contracts. Repository verification
+follows the server-side test policy above.
 
 Temporary compatibility bridges retain one canonical implementation:
 
@@ -196,8 +196,12 @@ Temporary compatibility bridges retain one canonical implementation:
 | `db/index.ts`, `db/database.types.ts`            | `src/shared/server/database*`        | Legacy backend and Auth.js; keep live imports server-only.                                              |
 | `lib/server/*`                                   | `src/shared/server/config*`          | Legacy auth/cron and Drizzle CLI; pure parsing remains connection-free.                                 |
 | `backend/access/validation.ts`                   | `src/shared/validation.ts`           | Unmigrated backend rules; migrate imports with each slice.                                              |
+| `db/schema/match.ts`                             | `src/features/matches/schema.ts`     | Legacy prediction/scoring and schema aggregation; preserves one table instance.                         |
+| `db/schema/prediction.ts`                        | `src/features/predictions/schema.ts` | Legacy scoring and schema aggregation; preserves one table instance.                                    |
+| `backend/predictions/service.ts`, actions/types  | `src/features/predictions/`          | Guarded v1 compatibility using the same atomic write; active prediction UI uses v2.                     |
+| `backend/matches/service.ts`, contracts/types    | `src/features/matches/`              | V1 prediction/read/feedback compatibility; UTC and result rules are not duplicated.                     |
 | `components/ui/button.tsx`, `lib/utils.ts`       | `src/shared/ui/`                     | Legacy UI; migrate consumers incrementally.                                                             |
-| `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Legacy match/prediction time presentation; match deadline behavior is unchanged.                        |
+| `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Formatting-only legacy facade; deadline policy is now `features/matches/policy`.                        |
 
 Remove these facades only after migrating callers and checking import/call graphs
 in Stage 10. The obsolete unversioned tournament actions are removed; new callers
@@ -209,22 +213,199 @@ or clear only generated `.next/types` and `.next/dev/types`, then regenerate the
 through the normal Next tooling with deliberately selected safe configuration.
 A clean checkout and the isolated production build do not have this stale cache.
 
+## Match feature boundaries and time
+
+[BET-007](docs/bets/BET-007.md) and its [approved design](docs/bets/BET-007-design.md)
+implement Stage 6 under ADR-022–026. The matches slice owns schema, rules,
+persistence, management forms and the match-list presentation. Its public surfaces
+are client-safe `contracts/v2`, `actions/v2`, server-only `server.ts`, pure
+`policy.ts`, connection-free `schema.ts`, `ui.ts`, test-only `testing.ts`, and the
+explicitly libSQL-client-injected operational `maintenance.ts`. Outside consumers must
+not import private repositories/rules; client graphs cannot reach maintenance or
+server implementations. Legacy prediction/auth schema bridges are bounded inputs
+to match queries until their owners migrate. No internal HTTP API is introduced.
+
+New creation accepts a labeled Europe/Bratislava local date/time and stores an
+integer UTC epoch-millisecond `starts_at`. Nonexistent or ambiguous inputs are
+rejected rather than shifted or guessed; no DST selection controls are added.
+V2 reads expose ISO UTC plus Bratislava display fields, not external provider IDs.
+All active filtering, locking and disclosure use canonical instants; the legacy
+date/time fields are preserved source/projection values, not fallback authority.
+At exact kickoff predictions lock and others' predictions become visible only to
+authorized participants. Invalid/unbackfilled starts lock writes and hide other
+predictions; v2 schedules report unavailable rather than a misleading empty state.
+The active prediction card is owned by Stage 7's prediction slice below and displays
+Started, never a provider-confirmed LIVE or an automatically inferred final result.
+
+Every participant can enter both nonnegative integer final scores exactly from
+four elapsed hours after kickoff. The conditional server write accepts the first
+result only; repeated/concurrent requests cannot overwrite it. Two null scores
+mean unrecorded; a recorded 0:0 is closed and eligible for the existing scorer.
+Time alone never closes a match. Result correction and rescheduling are excluded.
+The existing scoring query/awards/triggers remain in their owner; only a small
+query seam verifies eligibility. Prediction/scoring slice migrations remain later.
+
+SportsDB client, response schemas, persistence adapter and sync exports are
+removed. Historical matches/external IDs survive; new manual matches leave the
+optional external ID null, without manufacturing provider identifiers. Provider
+code/configuration is not required and no replacement integration is introduced.
+
+## Prediction feature boundaries and saves
+
+[BET-008](docs/bets/BET-008.md) and its [approved design](docs/bets/BET-008-design.md)
+implement Stage 7 under ADR-027–029. `src/features/predictions/` owns active
+prediction forms, rules, persistence and page composition. Public surfaces are
+client-safe `contracts/v2`, `actions/v2`, server-only `server.ts`/`ui.ts`,
+connection-free `schema.ts`, and the test-only injected `testing.ts` seam.
+The existing prediction URL is unchanged. Required legacy v1 actions and schema
+imports remain guarded bridges; obsolete separate prediction/count repositories
+are no longer used for submission. Inactive root-level prediction cards/content
+and their legacy mutation remain for Stage 10 caller-checked cleanup, not new use.
+
+Submissions validate the session, participation, tournament/match relationship,
+nonnegative integer scores and canonical future kickoff. A transactional guarded
+upsert and scoped participant recount commit or roll back together. Edits preserve
+prediction IDs and creation timestamps; repeated saves cannot increase counts.
+Only the saving user's tournament count is recomputed; other participant/scoring
+statistics are unchanged. This is not a global historical-statistics repair.
+
+Prediction reads use canonical schedule preflight and distinguish unavailable data
+from an empty day. Only the viewer's own prediction enters form props. The existing
+match board continues filtering other participants' predictions before serialization
+until kickoff. Invalid/unbackfilled starts fail closed.
+
+React Hook Form/Zod fields retain values after rejected saves and become read-only
+while pending. Meaningful refreshed identity/status/saved-value changes replace
+the form; unchanged snapshots retain drafts. Pages explicitly remain snapshots with
+manual Refresh, without polling, timers, effects or special cross-tab conflicts.
+The server rejects late saves even when a stale page still looks editable.
+Mutations are keyed by version/viewer/tournament/match and never automatically
+retried; RSC refresh and viewer-scoped tournament invalidation update affected reads.
+Existing session-keyed QueryClient/toast providers and mismatch guards are retained.
+Saved-with-refresh-warning remains a successful write, not a failed-save retry.
+
+Server tests cover guarded writes, scoped counts, rollback, access, kickoff and
+privacy boundaries. No new UI/client/regression-probe test suites are introduced;
+browser/session transitions, visual/accessibility and remote multi-connection
+behavior remain unverified. No schema migration, persistent database operation,
+new dependency or deployment is part of Stage 7.
+
 ## Migration workflow
 
 Stage 5 adds `0002_tournament_invitations`. Its generated tournament rebuild was
 replaced, before first application, with the reviewed additive column/check under
 [ADR-018](docs/adr/ADR-018.md). It does not drop existing tables, disable foreign
 keys, or replace existing indexes. Migration tests cover fresh installation and
-legacy/0001 upgrades; the protected local/production databases are still at the
-previous verified state until separately authorized migration. Do not apply 0002
-merely because its code and isolated tests exist.
+legacy/0001 upgrades. Authorized read-only preparation on 2026-12-26 found the local
+ledger already through 0002. Production's current state was not checked because
+Turso CLI requires login; its last verified adoption state is documented below.
+Neither target received Stage 6 writes. Do not infer target state or permission
+to apply migrations from the checked-in code or isolated tests.
+
+Stage 6 adds `0003_match_start_instants`, reviewed before first application under
+[ADR-024](docs/adr/ADR-024.md). It uses additive/libSQL ALTER operations, not a
+referenced-table rebuild, FK disable, index replacement or data deletion. It adds
+nullable canonical starts, removes zero score defaults, relaxes external-ID
+nullability and checks paired nonnegative integer results/valid instants. Invalid
+legacy score pairs abort the migration rather than being coerced. Preserve and
+review uncertain historical default results; do not silently reclassify 0:0.
+
+**Do not run the new runtime on a target after schema migration alone.** All
+matches require an explicit successful data backfill before that target is served:
+
+1. Pause writes, take fresh target-specific backups, verify restoration and reconcile
+   schema/ledger, timestamp provenance and result states. The human confirmed legacy
+   match times are Bratislava, but unsupported rows still require reconciliation.
+2. On a disposable restored copy, use the standard Drizzle migration command, then
+   the `createMatchStartBackfill(explicitClient)` factory from
+   `src/features/matches/maintenance.ts`. Its `preview()` returns the full source/
+   conversion plan; review it privately before calling `apply(plan)`.
+3. Apply runs one libSQL write batch with pre-commit SQL assertions, preserving
+   match source fields/scores and predictions. Stale/conflicting/incomplete plans,
+   unsupported times or assertion/write faults fail without a partial backfill.
+   Already matching starts are idempotent. Verify complete coverage, exact converted
+   instants/Bratislava round trips, row relationships, foreign keys and integrity.
+4. Present rehearsal/recovery evidence and obtain separate approval before doing
+   the same selected operation on the original. Unsupported remote batch/PRAGMA
+   behavior must stop the operation, never weaken validation. Resume serving only
+   after successful complete validation; retain backups and legacy columns.
+
+A transport failure can leave an unknown outcome even when the server committed.
+Inspect the target and preview again before retrying; do not assume that an error
+means no data changed. SQL assertion/write failures are verified to roll back the
+whole batch in the isolated local tests; that is not a network-delivery guarantee.
+
+The maintenance factory does not discover credentials, open a default target,
+modify a ledger or run from application startup/reads/actions. The manual
+`db:backfill` command below wraps this factory; it never replaces the standard
+migration runner or runs automatically. Synthetic local-only tests cover fresh and
+legacy/current upgrades, constraint behavior, idempotency, stale plans, DST rejection
+and rollback after late writes/collateral trigger faults. Live remote behavior,
+real-target rehearsal/backfill and deployment remain separate.
+
+### Manual match-start backfill
+
+`bun run db:backfill --help` describes the explicit operational interface. It does
+not load `.env`, use application database settings, create a database, run schema
+migrations, take backups, pause writes or grant approval to operate on an original.
+Use the target-specific backup/restore, rehearsal and approval sequence above first.
+Apply migration `0003` using the standard Drizzle command with its target explicitly
+selected; a missing migration is a stop condition, not something backfill repairs.
+
+For example, on an **existing disposable restored copy**, after migration:
+
+```bash
+# Create a private directory outside the repository before writing plans.
+install -d -m 700 "$HOME/.local/share/predictle/backfill-plans"
+
+# Preview only: no database-row changes. Pick a NEW filename for each preview.
+bun run db:backfill preview \
+  --database file:/absolute/private/path/restored-copy.db \
+  --plan "$HOME/.local/share/predictle/backfill-plans/rehearsal.json"
+
+# Review the JSON privately, then confirm the exact same explicit target.
+bun run db:backfill apply \
+  --database file:/absolute/private/path/restored-copy.db \
+  --plan "$HOME/.local/share/predictle/backfill-plans/rehearsal.json" \
+  --confirm-database file:/absolute/private/path/restored-copy.db
+```
+
+Plans contain original match fields, their existing canonical starts and proposed
+UTC epoch-millisecond starts, together with a version, creation time and canonical
+target URL. They are private application data, **not database backups**. They are
+created exclusively with permissions `0600`; existing files are never overwritten.
+Do not commit, publish or paste plans into logs. Apply rejects a wrong target,
+invalid document or non-private file, and the factory rechecks source rows and full
+coverage inside the write batch. Reviewing a restored copy's plan does not authorize
+or permit applying that file to the original: generate and review a new target-bound
+plan after the original's separately approved migration. A repeat apply is idempotent
+only while its original source fields still match; a changed source needs a new review.
+
+For Turso, use the same commands with an explicit `libsql://YOUR-DATABASE.turso.io`
+or HTTPS database URL, without embedded credentials, query parameters or paths.
+Supply `BACKFILL_DATABASE_AUTH_TOKEN` privately through the environment only; do not
+place tokens in CLI arguments, plans, committed files or shell history. The command
+ignores `DATABASE_URL` and `DATABASE_AUTH_TOKEN`. Verify remote write-batch,
+temporary-table and PRAGMA behavior on an authorized disposable remote target before
+the production operation. Unsupported behavior must stop the procedure. After any
+apply error, verify the target and preview again before retrying: transport failure
+can leave a committed operation with an unknown client-visible outcome.
+
+On 2026-12-27, the local `local.db` was verified to already have migration `0003`
+but to lack canonical starts for all 18 matches. A fresh private backup was restored
+and compared with the source, then the backfill was rehearsed on that copy. After
+separate human approval, the original received all 18 canonical starts. Exact UTC/
+Bratislava conversions, unchanged legacy match fields, all other table rows
+(including both predictions), the unchanged migration ledger, foreign keys and
+integrity were verified. Production was not read or changed: Turso CLI login was
+unavailable, so its target-specific preparation and approval remain outstanding.
 
 Invitation verification includes guarded SQL write ordering, exact expiry,
-reset/retired-revoke rejection, membership/stat preservation, action/session boundaries,
-fixed sign-in return paths, route precedence, static markup, and clipboard fallback.
+reset/retired-revoke rejection, membership/stat preservation, authorization, and
+route precedence.
 Live Google sign-in return, browser end-to-end/accessibility/visual checks, remote
 multi-connection behavior, and real deployment remain unverified; perform those
-in a suitable private environment before release. Static markup is not a browser test.
+in a suitable private environment outside the repository before release.
 
 SQL migrations, journal, and snapshots live in `drizzle/` and are versioned together.
 Use the existing Drizzle CLI, not schema push or a custom runner:

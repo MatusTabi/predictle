@@ -24,3 +24,15 @@ invalidating the old link and starting a new one-hour validity period.
 
 **Creator**: The user who creates a tournament and becomes its first participant,
 without receiving exclusive management privileges.
+
+**Match start**: The scheduled instant at which a match begins and predictions
+become locked. It does not mean that a final result has been recorded.
+
+**Unrecorded result**: A match for which no final score has been submitted.
+It is not a scoreless draw.
+
+**Final result**: The complete score submitted by a participant to close a match.
+A score of 0:0 is a valid final result.
+
+**Closed match**: A match with a recorded final result. Time passing alone does
+not close a match.

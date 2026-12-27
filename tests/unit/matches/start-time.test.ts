@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { toBratislavaDateTime } from '@/backend/matches/start-time';
 import {
+    bratislavaLocalToInstant,
     getMatchStartState,
-    toBratislavaDateTime,
-} from '@/backend/matches/start-time';
+} from '@/features/matches/policy';
 
-describe('interim Bratislava match-start policy', () => {
+describe('Bratislava conversion and canonical match-start policy', () => {
     test.each([
         ['2026-01-15', '19:00:00', '2026-01-15T17:59:59.999Z', 'upcoming'],
         ['2026-01-15', '19:00:00', '2026-01-15T18:00:00.000Z', 'started'],
@@ -15,7 +16,12 @@ describe('interim Bratislava match-start policy', () => {
         ['2026-07-16', '00:00:00', '2026-07-15T21:59:59.999Z', 'upcoming'],
         ['2026-07-16', '00:00:00', '2026-07-15T22:00:00.000Z', 'started'],
     ] as const)('%s %s at %s is %s', (date, time, now, expected) => {
-        expect(getMatchStartState(date, time, new Date(now))).toBe(expected);
+        expect(
+            getMatchStartState(
+                bratislavaLocalToInstant(`${date}T${time}`),
+                new Date(now),
+            ),
+        ).toBe(expected);
     });
 
     test('midnight projection uses hour 00 and the next date', () => {
@@ -33,14 +39,15 @@ describe('interim Bratislava match-start policy', () => {
         ['2026-07-15', '20:00:00Z'],
         ['2026-07-15', ''],
     ])('invalid stored timestamp %s %s fails closed', (date, time) => {
-        expect(
-            getMatchStartState(date, time, new Date('2026-07-15T18:00:00Z')),
-        ).toBe('invalid');
+        expect(() => bratislavaLocalToInstant(`${date}T${time}`)).toThrow();
     });
 
     test('invalid clock fails closed', () => {
-        expect(getMatchStartState('2026-07-15', '20:00', new Date(NaN))).toBe(
-            'invalid',
-        );
+        expect(
+            getMatchStartState(
+                bratislavaLocalToInstant('2026-07-15T20:00'),
+                new Date(NaN),
+            ),
+        ).toBe('invalid');
     });
 });

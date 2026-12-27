@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as schema from '../../../db/schema';
 import journal from '../../../drizzle/meta/_journal.json';
-import latestSnapshot from '../../../drizzle/meta/0002_snapshot.json';
+import latestSnapshot from '../../../drizzle/meta/0003_snapshot.json';
 import { createTestDatabase } from '../../support/database';
 import { seedFixture } from '../../support/fixtures';
 import {
@@ -28,7 +28,7 @@ import {
 import type { DatabaseFixture } from '../../support/database.types';
 
 const seedLegacyRecords = async (fixture: DatabaseFixture): Promise<void> => {
-    await seedFixture(fixture.db);
+    await seedFixture(fixture.db, true);
     await fixture.client.batch([
         {
             sql: 'INSERT INTO account (userId, type, provider, providerAccountId) VALUES (?, ?, ?, ?)',
@@ -138,7 +138,12 @@ describe('local-only committed migration history', () => {
                                   ...row,
                                   joining_mode: 'open',
                               }))
-                            : table.rows,
+                            : table.table === 'matches'
+                              ? table.rows.map((row) => ({
+                                    ...row,
+                                    starts_at: null,
+                                }))
+                              : table.rows,
                 })),
             );
             expect(
@@ -430,7 +435,7 @@ describe('local-only committed migration history', () => {
         }
     });
 
-    test('0001 to 0002 upgrade preserves every old value, default and relationship', async () => {
+    test('0001 to latest upgrade preserves every old value and relationship', async () => {
         const fixture = await createMigrationDatabase();
         const directory = await mkdtemp(
             join('/tmp/opencode', 'predictle-current-upgrade-'),
@@ -459,7 +464,12 @@ describe('local-only committed migration history', () => {
                                   ...row,
                                   joining_mode: 'open',
                               }))
-                            : table.rows,
+                            : table.table === 'matches'
+                              ? table.rows.map((row) => ({
+                                    ...row,
+                                    starts_at: null,
+                                }))
+                              : table.rows,
                 })),
             );
             await expect(
@@ -488,7 +498,7 @@ describe('local-only committed migration history', () => {
                         'SELECT * FROM __drizzle_migrations',
                     )
                 ).rows,
-            ).toHaveLength(3);
+            ).toHaveLength(journal.entries.length);
         } finally {
             fixture.close();
             await rm(directory, { recursive: true, force: true });

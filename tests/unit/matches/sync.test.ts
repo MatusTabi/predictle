@@ -1,8 +1,15 @@
 import { expect, test } from 'bun:test';
-import { disabledSportsDbSync } from '@/backend/matches/operations';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-test('deprecated sync boundary is disabled without provider/database dependencies', async () => {
-    await expect(disabledSportsDbSync()).rejects.toThrow(
-        'synchronization is disabled',
-    );
+test('retired provider client, adapter and response schema are absent', () => {
+    for (const file of [
+        'lib/sportsdb/sportdb.client.ts',
+        'backend/matches/repository.ts',
+        'backend/matches/schema.ts',
+    ]) {
+        expect(existsSync(resolve(import.meta.dir, '../../..', file))).toBe(
+            false,
+        );
+    }
 });
