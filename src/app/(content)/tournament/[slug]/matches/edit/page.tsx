@@ -59,7 +59,7 @@ const CreateTournamentMatchPage = async ({
                             No matches are ready to be ended.
                         </p>
                     ) : (
-                        <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pb-4 pr-2 lg:max-h-none lg:flex-1">
+                        <div className="flex min-h-0 max-h-[70vh] flex-col gap-4 overflow-y-auto pb-4 pr-2 lg:max-h-none lg:flex-1">
                             {recentMatches.map((match) => (
                                 <MatchResultForm
                                     key={match.id}
