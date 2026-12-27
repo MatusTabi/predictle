@@ -24,7 +24,8 @@
         "prepare": "husky",
         "db:generate": "drizzle-kit generate --config=drizzle.generate.config.ts",
         "db:check": "drizzle-kit check --config=drizzle.generate.config.ts",
-        "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts"
+        "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
+        "db:backfill": "bun --no-env-file scripts/backfill-match-starts.ts"
     },
     "dependencies": {
         "@auth/drizzle-adapter": "^1.2.2",

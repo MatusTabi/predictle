@@ -182,6 +182,11 @@ tests/
 
 ## Tests and verification
 
+- Keep repository tests focused on server-side business rules, persistence,
+  authorization, and architectural boundaries. Do not add client/UI tests,
+  including static markup, component, browser/E2E, or client-workflow tests, or
+  regression probe test suites. One-off browser checks are allowed only outside
+  the repository; keep their scripts, fixtures, and generated artifacts there.
 - Write deterministic Bun unit tests for business rules, scoring, validation,
   prediction deadlines, and visibility rules. Control clocks and external
   responses; never depend on production credentials or live providers.
@@ -229,9 +234,9 @@ use canonical UTC starts; unbackfilled rows fail closed. SportsDB is retired;
 historical IDs/columns remain preserved. The additive 0003 migration and explicit
 match-start backfill require separate target-specific rehearsal/approval before
 the new runtime serves a persistent target. Stage 6 is complete with human
-acceptance on 2026-12-26; Stages 7–10 remain outside this work. BET-006's UI-test
-waiver does not cover Stage 6's new static UI and server checks; live browser/OAuth
-verification remains outstanding.
+acceptance on 2026-12-26; Stages 7–10 remain outside this work. UI verification
+follows the policy in Tests and verification above; live browser/OAuth verification
+remains outstanding.
 
 Inspect the repository and available scripts before choosing commands. Migrate
 tools, folders, and existing interfaces only within explicitly agreed work; adding

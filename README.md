@@ -60,10 +60,11 @@ the hook rejects them rather than checking different content or stashing changes
 
 ## Test and build safety
 
-All tests live under `tests/`: feature-grouped unit tests in `tests/unit/`,
-integration/tooling tests in `tests/integration/`, and fixtures/isolated probes in
-`tests/support/`. Package scripts run each level explicitly; the integration suite
-runs the action-adapter probe in a separate process to isolate its module mocks.
+Repository tests cover server/business logic and architectural boundaries, not
+client/UI behavior; see [AGENTS.md](AGENTS.md#tests-and-verification) for the agreed
+verification policy. Feature-grouped unit tests live in `tests/unit/`,
+integration/tooling tests in `tests/integration/`, and fixtures in `tests/support/`.
+Package scripts run each level explicitly.
 Tests preload guards against persistent/network libSQL URLs and imports
 of the application database, seed, or migration configuration. Every database fixture
 owns a new in-memory libSQL client and closes it. Ordinary integration tests use
@@ -76,8 +77,8 @@ libSQL driver's interactive transaction API detaches its connection, so ordinary
 `:memory:` clients do not retain their schema across that API. File-backed
 interactive transactions remain for later roadmap stages.
 The initial pure scoring/deadline tests alone are not proof of action authorization,
-visibility, or migration safety. Stage 2 adds production-operation and adapter tests
-for access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
+visibility, or migration safety. The server suite checks production operations for
+access, pre-serialization privacy, and ordinary Bratislava kickoff boundaries.
 Stage 3's separate suite covers empty installation, legacy adoption/upgrades,
 preserved timestamps/relationships, constraints, repeat application, and schema/data
 rollback on failed migrations. Live OAuth/browser transitions, DST disambiguation,
@@ -125,8 +126,8 @@ The tournament feature has deliberately separate public surfaces:
 
 Only feature-owned unit tests may import tournament internals. Integration tests
 verify outside consumers use the public surfaces, follow aliases/reexports, and
-reject transitive client-to-server imports. Static UI markup and submission-workflow
-tests supplement server/persistence checks; they are not browser interaction tests.
+reject transitive client-to-server imports. These are architectural checks, not
+client rendering or interaction tests.
 Query keys include `v2` and viewer identity; provider session isolation is retained.
 
 Stage 5 adds joining settings and invitations; see [BET-005](docs/bets/BET-005.md)
@@ -184,8 +185,8 @@ unknown transport outcomes require refreshing before retrying.
 BET-006 initially introduced narrow v1 match/prediction feedback adapters and
 React Hook Form/Zod match forms without migrating those slices. Stage 6 now moves
 active match management to v2 below; old redirecting/feedback match actions and the
-prediction action remain guarded compatibility contracts. BET-006's new-UI-test
-waiver applies only to that increment, not Stage 6's new static markup checks.
+prediction action remain guarded compatibility contracts. Repository verification
+follows the server-side test policy above.
 
 Temporary compatibility bridges retain one canonical implementation:
 
@@ -293,18 +294,76 @@ means no data changed. SQL assertion/write failures are verified to roll back th
 whole batch in the isolated local tests; that is not a network-delivery guarantee.
 
 The maintenance factory does not discover credentials, open a default target,
-modify a ledger or run from application startup/reads/actions. There is deliberately
-no automatic backfill CLI or replacement migration runner. Synthetic local-only
-tests cover fresh and legacy/current upgrades, constraint behavior, idempotency,
-stale plans, DST rejection and rollback after late writes/collateral trigger faults.
-Live remote behavior, real-target rehearsal/backfill and deployment remain separate.
+modify a ledger or run from application startup/reads/actions. The manual
+`db:backfill` command below wraps this factory; it never replaces the standard
+migration runner or runs automatically. Synthetic local-only tests cover fresh and
+legacy/current upgrades, constraint behavior, idempotency, stale plans, DST rejection
+and rollback after late writes/collateral trigger faults. Live remote behavior,
+real-target rehearsal/backfill and deployment remain separate.
+
+### Manual match-start backfill
+
+`bun run db:backfill --help` describes the explicit operational interface. It does
+not load `.env`, use application database settings, create a database, run schema
+migrations, take backups, pause writes or grant approval to operate on an original.
+Use the target-specific backup/restore, rehearsal and approval sequence above first.
+Apply migration `0003` using the standard Drizzle command with its target explicitly
+selected; a missing migration is a stop condition, not something backfill repairs.
+
+For example, on an **existing disposable restored copy**, after migration:
+
+```bash
+# Create a private directory outside the repository before writing plans.
+install -d -m 700 "$HOME/.local/share/predictle/backfill-plans"
+
+# Preview only: no database-row changes. Pick a NEW filename for each preview.
+bun run db:backfill preview \
+  --database file:/absolute/private/path/restored-copy.db \
+  --plan "$HOME/.local/share/predictle/backfill-plans/rehearsal.json"
+
+# Review the JSON privately, then confirm the exact same explicit target.
+bun run db:backfill apply \
+  --database file:/absolute/private/path/restored-copy.db \
+  --plan "$HOME/.local/share/predictle/backfill-plans/rehearsal.json" \
+  --confirm-database file:/absolute/private/path/restored-copy.db
+```
+
+Plans contain original match fields, their existing canonical starts and proposed
+UTC epoch-millisecond starts, together with a version, creation time and canonical
+target URL. They are private application data, **not database backups**. They are
+created exclusively with permissions `0600`; existing files are never overwritten.
+Do not commit, publish or paste plans into logs. Apply rejects a wrong target,
+invalid document or non-private file, and the factory rechecks source rows and full
+coverage inside the write batch. Reviewing a restored copy's plan does not authorize
+or permit applying that file to the original: generate and review a new target-bound
+plan after the original's separately approved migration. A repeat apply is idempotent
+only while its original source fields still match; a changed source needs a new review.
+
+For Turso, use the same commands with an explicit `libsql://YOUR-DATABASE.turso.io`
+or HTTPS database URL, without embedded credentials, query parameters or paths.
+Supply `BACKFILL_DATABASE_AUTH_TOKEN` privately through the environment only; do not
+place tokens in CLI arguments, plans, committed files or shell history. The command
+ignores `DATABASE_URL` and `DATABASE_AUTH_TOKEN`. Verify remote write-batch,
+temporary-table and PRAGMA behavior on an authorized disposable remote target before
+the production operation. Unsupported behavior must stop the procedure. After any
+apply error, verify the target and preview again before retrying: transport failure
+can leave a committed operation with an unknown client-visible outcome.
+
+On 2026-12-27, the local `local.db` was verified to already have migration `0003`
+but to lack canonical starts for all 18 matches. A fresh private backup was restored
+and compared with the source, then the backfill was rehearsed on that copy. After
+separate human approval, the original received all 18 canonical starts. Exact UTC/
+Bratislava conversions, unchanged legacy match fields, all other table rows
+(including both predictions), the unchanged migration ledger, foreign keys and
+integrity were verified. Production was not read or changed: Turso CLI login was
+unavailable, so its target-specific preparation and approval remain outstanding.
 
 Invitation verification includes guarded SQL write ordering, exact expiry,
-reset/retired-revoke rejection, membership/stat preservation, action/session boundaries,
-fixed sign-in return paths, route precedence, static markup, and clipboard fallback.
+reset/retired-revoke rejection, membership/stat preservation, authorization, and
+route precedence.
 Live Google sign-in return, browser end-to-end/accessibility/visual checks, remote
 multi-connection behavior, and real deployment remain unverified; perform those
-in a suitable private environment before release. Static markup is not a browser test.
+in a suitable private environment outside the repository before release.
 
 SQL migrations, journal, and snapshots live in `drizzle/` and are versioned together.
 Use the existing Drizzle CLI, not schema push or a custom runner:

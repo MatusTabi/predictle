@@ -221,7 +221,7 @@ export const MatchResultForm = ({
             noValidate
             onSubmit={submit}
             aria-busy={form.formState.isSubmitting}
-            className="flex min-h-64 flex-col rounded-lg border border-inverse-on-surface bg-primary-container p-4 text-on-surface sm:min-h-40"
+            className="flex min-h-64 shrink-0 flex-col rounded-lg border border-inverse-on-surface bg-primary-container p-4 text-on-surface sm:min-h-40"
         >
             <input type="hidden" {...form.register('slug')} />
             <input type="hidden" {...form.register('matchId')} />
