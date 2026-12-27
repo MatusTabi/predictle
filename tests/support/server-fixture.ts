@@ -8,9 +8,7 @@ import {
 } from '../../db/schema';
 import { createTournamentFixture } from '@/features/tournaments/testing';
 import { createMatchFixture } from '@/features/matches/testing';
-import { createPredictionRepository } from '../../backend/predictions/repository.factory';
-import { createLeaderboardRepository } from '../../backend/leaderboard/repository.factory';
-import { createPredictionOperations } from '../../backend/predictions/operations';
+import { createPredictionFixture } from '@/features/predictions/testing';
 import { createTestDatabase } from './database';
 import { seedFixture } from './fixtures';
 import { createClock } from './clock';
@@ -90,8 +88,6 @@ export const createServerFixture = async () => {
 
         const generateToken = () =>
             (++tokenSequence).toString(16).padStart(64, '0');
-        const predictionRepository = createPredictionRepository(db);
-        const leaderboardRepository = createLeaderboardRepository(db);
 
         const asUser = (userId: string | null) => {
             const context = { getUserId: async () => userId, now: clock.now };
@@ -107,12 +103,21 @@ export const createServerFixture = async () => {
                 requireParticipant: tournaments.requireParticipant,
                 getTournamentBySlug: tournaments.getTournamentBySlug,
             });
-            const predictionOperations = createPredictionOperations({
-                repository: predictionRepository,
+            const predictionOperations = createPredictionFixture({
+                db,
+                getUserId: context.getUserId,
                 getMatch: matchOperations.getPredictionMatch,
                 requireParticipant: tournaments.requireParticipant,
-                incrementCount:
-                    leaderboardRepository.incrementParticipantTotalPredictions,
+                getMatches: async (tournamentId, date) => {
+                    await matchOperations.requireCanonicalTournamentStarts(
+                        tournamentId,
+                    );
+
+                    return matchOperations.getTournamentMatchesByDate(
+                        tournamentId,
+                        date,
+                    );
+                },
                 now: clock.now,
             });
 

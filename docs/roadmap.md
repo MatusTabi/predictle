@@ -41,7 +41,9 @@ Review findings, verification evidence, and human acceptance remain in the
 conversation. Stage 6 is **Complete** under BET-007 and accepted ADR-022–026,
 with independent implementation approval and explicit Human Gate 2 acceptance
 on 2026-12-26. Persistent migration/backfill, deployment and live verification
-still require separate authorization. Stages 7–10 are **Not started**.
+still require separate authorization. Stage 7 is **In progress** under BET-008
+and accepted ADR-027–029; implementation review and Human Gate 2 remain pending.
+Stages 8–10 are **Not started**.
 
 | Stage | Outcome                                                        | Status      |
 | ----- | -------------------------------------------------------------- | ----------- |
@@ -52,7 +54,7 @@ still require separate authorization. Stages 7–10 are **Not started**.
 | 4     | First complete vertical slice and versioned internal interface | Complete    |
 | 5     | Tournament settings, open joining, and invite links            | Complete    |
 | 6     | Manual match management and unambiguous time handling          | Complete    |
-| 7     | Reliable prediction workflow                                   | Not started |
+| 7     | Reliable prediction workflow                                   | In progress |
 | 8     | Repeatable scoring and consistent leaderboards                 | Not started |
 | 9     | Remaining UI and user-facing slice migration                   | Not started |
 | 10    | Legacy cleanup and release verification                        | Not started |
@@ -290,6 +292,11 @@ match-rescheduling rules before implementing behavior not covered by AGENTS.md.
 ## Stage 7 — Predictions
 
 **Depends on:** Stage 6. **Type:** slice migration and transactional correctness.
+
+See [BET-008](bets/BET-008.md) and its [approved design](bets/BET-008-design.md).
+The human confirmed manual refresh, no special cross-tab conflict handling, no
+new dependencies or persistent database work, and the current server-only testing
+policy. Scoring and unfinished side panels remain outside this increment.
 
 ### Scope
 

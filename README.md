@@ -197,6 +197,8 @@ Temporary compatibility bridges retain one canonical implementation:
 | `lib/server/*`                                   | `src/shared/server/config*`          | Legacy auth/cron and Drizzle CLI; pure parsing remains connection-free.                                 |
 | `backend/access/validation.ts`                   | `src/shared/validation.ts`           | Unmigrated backend rules; migrate imports with each slice.                                              |
 | `db/schema/match.ts`                             | `src/features/matches/schema.ts`     | Legacy prediction/scoring and schema aggregation; preserves one table instance.                         |
+| `db/schema/prediction.ts`                        | `src/features/predictions/schema.ts` | Legacy scoring and schema aggregation; preserves one table instance.                                    |
+| `backend/predictions/service.ts`, actions/types  | `src/features/predictions/`          | Guarded v1 compatibility using the same atomic write; active prediction UI uses v2.                     |
 | `backend/matches/service.ts`, contracts/types    | `src/features/matches/`              | V1 prediction/read/feedback compatibility; UTC and result rules are not duplicated.                     |
 | `components/ui/button.tsx`, `lib/utils.ts`       | `src/shared/ui/`                     | Legacy UI; migrate consumers incrementally.                                                             |
 | `backend/matches/start-time.ts` formatter export | `src/shared/time.ts`                 | Formatting-only legacy facade; deadline policy is now `features/matches/policy`.                        |
@@ -232,7 +234,7 @@ date/time fields are preserved source/projection values, not fallback authority.
 At exact kickoff predictions lock and others' predictions become visible only to
 authorized participants. Invalid/unbackfilled starts lock writes and hide other
 predictions; v2 schedules report unavailable rather than a misleading empty state.
-The legacy prediction card remains in its owner pending Stage 7 and displays
+The active prediction card is owned by Stage 7's prediction slice below and displays
 Started, never a provider-confirmed LIVE or an automatically inferred final result.
 
 Every participant can enter both nonnegative integer final scores exactly from
@@ -247,6 +249,46 @@ SportsDB client, response schemas, persistence adapter and sync exports are
 removed. Historical matches/external IDs survive; new manual matches leave the
 optional external ID null, without manufacturing provider identifiers. Provider
 code/configuration is not required and no replacement integration is introduced.
+
+## Prediction feature boundaries and saves
+
+[BET-008](docs/bets/BET-008.md) and its [approved design](docs/bets/BET-008-design.md)
+implement Stage 7 under ADR-027–029. `src/features/predictions/` owns active
+prediction forms, rules, persistence and page composition. Public surfaces are
+client-safe `contracts/v2`, `actions/v2`, server-only `server.ts`/`ui.ts`,
+connection-free `schema.ts`, and the test-only injected `testing.ts` seam.
+The existing prediction URL is unchanged. Required legacy v1 actions and schema
+imports remain guarded bridges; obsolete separate prediction/count repositories
+are no longer used for submission. Inactive root-level prediction cards/content
+and their legacy mutation remain for Stage 10 caller-checked cleanup, not new use.
+
+Submissions validate the session, participation, tournament/match relationship,
+nonnegative integer scores and canonical future kickoff. A transactional guarded
+upsert and scoped participant recount commit or roll back together. Edits preserve
+prediction IDs and creation timestamps; repeated saves cannot increase counts.
+Only the saving user's tournament count is recomputed; other participant/scoring
+statistics are unchanged. This is not a global historical-statistics repair.
+
+Prediction reads use canonical schedule preflight and distinguish unavailable data
+from an empty day. Only the viewer's own prediction enters form props. The existing
+match board continues filtering other participants' predictions before serialization
+until kickoff. Invalid/unbackfilled starts fail closed.
+
+React Hook Form/Zod fields retain values after rejected saves and become read-only
+while pending. Meaningful refreshed identity/status/saved-value changes replace
+the form; unchanged snapshots retain drafts. Pages explicitly remain snapshots with
+manual Refresh, without polling, timers, effects or special cross-tab conflicts.
+The server rejects late saves even when a stale page still looks editable.
+Mutations are keyed by version/viewer/tournament/match and never automatically
+retried; RSC refresh and viewer-scoped tournament invalidation update affected reads.
+Existing session-keyed QueryClient/toast providers and mismatch guards are retained.
+Saved-with-refresh-warning remains a successful write, not a failed-save retry.
+
+Server tests cover guarded writes, scoped counts, rollback, access, kickoff and
+privacy boundaries. No new UI/client/regression-probe test suites are introduced;
+browser/session transitions, visual/accessibility and remote multi-connection
+behavior remain unverified. No schema migration, persistent database operation,
+new dependency or deployment is part of Stage 7.
 
 ## Migration workflow
 

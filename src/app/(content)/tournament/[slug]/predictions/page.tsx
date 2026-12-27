@@ -1,4 +1,4 @@
-import { getMatchesForPredictionDayV1 as getTournamentMatchesByDate } from '@/features/matches/server';
+import { PredictionDay } from '@/features/predictions/ui';
 import {
     canAccessTournament,
     getTournamentBySlugV2 as getTournamentBySlug,
@@ -8,7 +8,6 @@ import { dateSchema } from '@/shared/validation';
 import { TournamentAccessNotice } from '@/features/tournaments/ui';
 import GlobalLeaders from '@/components/card/global-leaders';
 import MyPredictions from '@/components/card/my-predictions';
-import TournamentPredictionsContent from '@/components/tournament/tournament-predictions-content';
 import { notFound } from 'next/navigation';
 
 type TournamentPredictionsPageProps = {
@@ -45,10 +44,6 @@ const TournamentPredictionsPage = async ({
     if (!dateSchema.safeParse(selectedDate).success) {
         notFound();
     }
-    const matches = await getTournamentMatchesByDate(
-        tournament.id,
-        selectedDate,
-    );
 
     return (
         <main className="flex flex-col flex-1 min-w-0 gap-6 p-8">
@@ -62,10 +57,10 @@ const TournamentPredictionsPage = async ({
             </section>
             <div className="flex flex-col gap-4 lg:flex-row">
                 <div className="w-full lg:w-3/5">
-                    <TournamentPredictionsContent
+                    <PredictionDay
+                        tournamentId={tournament.id}
                         tournamentSlug={tournament.slug}
-                        selectedDate={selectedDate}
-                        matches={matches}
+                        date={selectedDate}
                     />
                 </div>
                 <div className="flex w-full flex-col gap-2 lg:w-2/5">

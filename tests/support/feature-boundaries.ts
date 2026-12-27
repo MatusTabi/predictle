@@ -154,6 +154,16 @@ export const inspectFeatureBoundaries = (
         'contracts/v2.types.ts',
         'actions/v2.ts',
     ]);
+    const predictionFeature = resolve(root, 'src/features/predictions') + '/';
+    const predictionPublicFiles = new Set([
+        'server.ts',
+        'schema.ts',
+        'ui.ts',
+        'testing.ts',
+        'contracts/v2.ts',
+        'contracts/v2.types.ts',
+        'actions/v2.ts',
+    ]);
     const files = new Map(
         [...sources].map(([path, text]) => [
             path,
@@ -224,6 +234,41 @@ export const inspectFeatureBoundaries = (
             const target = resolveEdge(path, edge.specifier);
 
             if (
+                target?.startsWith(predictionFeature) &&
+                !path.startsWith(predictionFeature)
+            ) {
+                const consumer = relative(root, path);
+                const targetName = target.slice(predictionFeature.length);
+
+                if (
+                    !predictionPublicFiles.has(targetName) &&
+                    !consumer.startsWith('tests/unit/predictions/')
+                ) {
+                    failures.push(
+                        `${consumer}: private prediction import ${targetName}`,
+                    );
+                }
+
+                if (
+                    targetName === 'testing.ts' &&
+                    !consumer.startsWith('tests/')
+                ) {
+                    failures.push(
+                        `${consumer}: prediction fixture interface is test-only`,
+                    );
+                }
+
+                if (
+                    consumer === 'db/schema/prediction.ts' &&
+                    targetName !== 'schema.ts'
+                ) {
+                    failures.push(
+                        `${consumer}: prediction schema bridge may reference only schema.ts`,
+                    );
+                }
+            }
+
+            if (
                 !target?.startsWith(matchFeature) ||
                 path.startsWith(matchFeature)
             ) {
@@ -262,7 +307,13 @@ export const inspectFeatureBoundaries = (
             (path.startsWith(feature) &&
                 /^contracts\/v\d+\.ts$/.test(path.slice(feature.length))) ||
             (path.startsWith(matchFeature) &&
-                /^contracts\/v\d+\.ts$/.test(path.slice(matchFeature.length)));
+                /^contracts\/v\d+\.ts$/.test(
+                    path.slice(matchFeature.length),
+                )) ||
+            (path.startsWith(predictionFeature) &&
+                /^contracts\/v\d+\.ts$/.test(
+                    path.slice(predictionFeature.length),
+                ));
 
         if (!contract && !directives(path, 'use client')) {
             continue;
@@ -292,6 +343,17 @@ export const inspectFeatureBoundaries = (
                 }
 
                 const target = resolveEdge(current, edge.specifier);
+
+                if (
+                    target?.startsWith(predictionFeature) &&
+                    /^(?:repository|runtime|server|testing)\.ts$/.test(
+                        target.slice(predictionFeature.length),
+                    )
+                ) {
+                    failures.push(
+                        `${relative(root, path)}: client graph reaches server prediction module ${relative(root, target)}`,
+                    );
+                }
 
                 if (
                     target?.startsWith(matchFeature) &&
